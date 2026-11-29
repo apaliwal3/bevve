@@ -22,6 +22,8 @@ export const it: Record<keyof typeof en, Message> = {
   'Suggest languages': 'Suggerisci lingue',
   'Submitted languages appear on the bar page as not verified until reviewed.': 'Le lingue inviate appaiono nella pagina del locale come non verificate fino alla revisione.',
   'Language suggestions saved to your account.': 'Suggerimenti sulle lingue salvati nel tuo account.',
+  'Edit prices for any drinks you know, then save and finish.': 'Modifica i prezzi delle bevande che conosci, poi salva e termina.',
+  'Price for {name} · {volume} ml in euros': 'Prezzo di {name} · {volume} ml in euro',
   'Language suggestions saved for this demo session.': 'Suggerimenti sulle lingue salvati per questa sessione demo.',
   'Unconfirmed languages: {languages}': 'Lingue non confermate: {languages}',
   'Crowd': 'Affollamento',

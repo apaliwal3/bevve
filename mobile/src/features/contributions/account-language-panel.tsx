@@ -38,11 +38,16 @@ export function AccountLanguagePanel({ catalog, barId }: { catalog: AccountCatal
     </OptionalContributionCard>
   </View>;
 }
-export function AccountVenueLanguages({ barId, languages }: { barId: string; languages: readonly { code: string }[] }) {
+export function AccountVenueLanguages({ barId, languages, pendingLanguages }: {
+  barId: string; languages: readonly { code: string }[]; pendingLanguages?: readonly { code: string }[];
+}) {
   const state = useAccountLanguages(), { t } = useTranslation();
   const associated = new Set(languages.map(language => language.code));
-  const submitted = [...new Set(state.history.filter(row => row.bar_id === barId && row.status !== 'rejected' &&
-    !associated.has(row.language_code)).map(row => row.language_code))];
+  // The shared catalog is authoritative, including an empty list after rejection.
+  // Keep the owner-only fallback for deployments that have not applied 008 yet.
+  const pendingCodes = pendingLanguages?.map(row => row.code) ?? state.history
+    .filter(row => row.bar_id === barId && row.status === 'pending').map(row => row.language_code);
+  const submitted = [...new Set(pendingCodes.filter(code => !associated.has(code)))];
   return <View style={styles.section}>
     <View style={styles.tags}>
       {languages.map(language => <Text key={language.code} style={styles.tag}>{venueLanguageLabel(language.code, t)}</Text>)}

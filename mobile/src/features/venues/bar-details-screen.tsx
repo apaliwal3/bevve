@@ -31,9 +31,11 @@ type BarDetailsScreenProps = {
   onEditImpression?: () => void;
   accountSafety?: ReactNode;
   accountLanguages?: ReactNode;
+  refreshing?: boolean;
+  onRefresh?: () => void;
 };
 
-export function BarDetailsScreen({ venue, details, onBack, backLabel, onComparePrices, account, onEditImpression, accountSafety, accountLanguages }: BarDetailsScreenProps) {
+export function BarDetailsScreen({ venue, details, onBack, backLabel, onComparePrices, account, onEditImpression, accountSafety, accountLanguages, refreshing, onRefresh }: BarDetailsScreenProps) {
   const { t, format, describe } = useTranslation();
   const insets = useSafeAreaInsets();
   const [imageFailed, setImageFailed] = useState(false);
@@ -56,7 +58,7 @@ export function BarDetailsScreen({ venue, details, onBack, backLabel, onCompareP
 
   return (
     <>
-    <ScreenContainer edges={['left', 'right']}>
+    <ScreenContainer edges={['left', 'right']} refreshing={refreshing} onRefresh={onRefresh}>
       <View style={[styles.hero, { minHeight: insets.top + 300 }]}>
         {venue.image && !imageFailed ? (
           <Image source={venue.image} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} onError={() => setImageFailed(true)} />

@@ -30,6 +30,8 @@ export const en = {
   'Suggest languages': 'Suggest languages',
   'Submitted languages appear on the bar page as not verified until reviewed.': 'Submitted languages appear on the bar page as not verified until reviewed.',
   'Language suggestions saved to your account.': 'Language suggestions saved to your account.',
+  'Edit prices for any drinks you know, then save and finish.': 'Edit prices for any drinks you know, then save and finish.',
+  'Price for {name} · {volume} ml in euros': 'Price for {name} · {volume} ml in euros',
   'Language suggestions saved for this demo session.': 'Language suggestions saved for this demo session.',
   'Unconfirmed languages: {languages}': 'Unconfirmed languages: {languages}',
   'Crowd': 'Crowd',

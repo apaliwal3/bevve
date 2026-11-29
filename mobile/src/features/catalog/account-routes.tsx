@@ -39,7 +39,8 @@ export function AccountBarDetailsRoute({ catalog }: { catalog: AccountCatalogVal
   const row = catalog.venues.find(row => row.id === result.venue.id)!;
   return <>
     <BarDetailsScreen venue={result.venue} details={catalogDetails(row)} account={catalogReadData(row, catalog.impressions[row.id])}
-      accountLanguages={<AccountVenueLanguages barId={row.id} languages={row.languages} />}
+      accountLanguages={<AccountVenueLanguages barId={row.id} languages={row.languages} pendingLanguages={row.pending_languages} />}
+      refreshing={catalog.refreshing} onRefresh={() => { void catalog.refresh(); }}
       accountSafety={<AccountPublishedSafety key={row.id} barId={row.id} />}
       onBack={goBack} backLabel={t(back.label)} onEditImpression={() => setEditing(true)}
       onComparePrices={() => router.push(priceComparisonHref(navigation.drink?.id ?? catalog.drinks[0]?.id ?? null, row.id))} />

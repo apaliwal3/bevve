@@ -53,8 +53,20 @@ test('reopening pending forms restores the request payload and retries it once w
   const ui=setup();await tick();ui.setFail(true);ui.open('Update drink prices');
   await assert.rejects(ui.render().find(node=>node.type==='DrinkPriceForm').props.onSubmit(drink.id,675));await tick();
   const before=ui.requests[0];ui.remount();ui.open('Update drink prices');
-  const form=ui.render().find(node=>node.type==='DrinkPriceForm');assert.equal(form.props.initialPrice.drinkId,drink.id);assert.equal(form.props.initialPrice.priceCents,675);assert.equal(form.props.feedback.error,true);
-  ui.setFail(false);form.props.feedback.retry();await tick();assert.deepEqual(ui.requests[1],before);assert.equal(ui.store.getSnapshot().prices.length,1);ui.stop();
+  const form=ui.render().find(node=>node.type==='DrinkPriceForm');assert.equal(form.props.initialPrices[drink.id],675);assert.equal(form.props.feedbackByDrink[drink.id].error,true);
+  ui.setFail(false);form.props.feedbackByDrink[drink.id].retry();await tick();assert.deepEqual(ui.requests[1],before);assert.equal(ui.store.getSnapshot().prices.length,1);ui.stop();
+});
+
+test('one rendered price form can save different drinks without sharing versions or pending requests',async()=>{
+  const ui=setup();
+  const second={...drink,id:'10000000-0000-4000-8000-000000000200',serving_ml:500};
+  ui.catalog.drinks.push(second);await tick();
+  const form=ui.render().find(node=>node.type==='DrinkPriceForm');
+  await form.props.onSubmit(drink.id,650);
+  await form.props.onSubmit(second.id,850);
+  assert.deepEqual(ui.store.getSnapshot().prices.map(row=>[row.drink_id,row.price_cents]),[[drink.id,650],[second.id,850]]);
+  assert.notEqual(ui.requests[0].id,ui.requests[1].id);
+  ui.stop();
 });
 
 test('optional account forms require a saved impression and never upload guest state',async()=>{

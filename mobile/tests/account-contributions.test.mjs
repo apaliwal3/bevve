@@ -5,6 +5,7 @@ import { accountContributionRepository } from '../src/features/contributions/acc
 import { decodeBathroomReview, decodeCrowdReport, decodeDrinkPrice } from '../../shared/contribution-contracts.ts';
 import { selectProfileContributions } from '../src/features/profile/profile-activity.ts';
 import { catalogVenue } from '../src/features/catalog/catalog-adapters.ts';
+import { createContributionBatch } from '../src/features/contributions/contribution-batch-store.ts';
 import { userId,otherUserId,barId,at,venue,drink } from './helpers/catalog-fixtures.mjs';
 
 const id=n=>`10000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -70,6 +71,32 @@ test('history reload preserves all reports/prices, edits one bathroom row and fe
   assert.deepEqual(state.operations,{});
   const activity=selectProfileContributions({impressions:{},crowdReports:state.crowds,bathroomReviews:state.bathrooms,priceObservations:state.prices},userId,[catalogVenue(venue())],[drink]);
   assert.deepEqual(activity.counts,{impressions:0,crowdReports:2,bathroomReviews:1,priceObservations:2});assert.equal(activity.prices[0].servingMl,330);assert.equal(activity.prices[0].drinkName,drink.name);second.stop();
+});
+
+test('multi-drink final save isolates failures and retries the same request without duplicating successful prices',async()=>{
+  const secondDrink={...drink,id:id(600),serving_ml:500},secondPrice={...price,drinkId:secondDrink.id,priceCents:875};
+  let fail=true;const requests=[],persisted=empty();
+  const ui=setup({load:async()=>structuredClone(persisted),save:async(_owner,request)=>{
+    requests.push(request);
+    if(fail&&request.input.drinkId===drink.id)throw Error('offline');
+    const saved=result(request);persisted.prices.push(saved.row);return saved;
+  }});
+  ui.store.setCatalog({...catalog,drinks:[drink,secondDrink]});await tick();
+  const batch=createContributionBatch();
+  for(const input of [price,secondPrice])batch.register(contributionKey(input),{
+    fingerprint:JSON.stringify(input),dirty:true,valid:true,save:()=>ui.store.submit(input,0),
+  });
+  assert.equal(await batch.submit(),false);
+  assert.deepEqual(persisted.prices.map(row=>row.drink_id),[secondDrink.id]);
+  assert.equal(ui.store.getSnapshot().operations[contributionKey(price)].request.id,requests[0].id);
+  assert.equal(ui.store.getSnapshot().operations[contributionKey(secondPrice)].saved,true);
+  fail=false;assert.equal(await batch.submit(),true);
+  assert.deepEqual(requests.map(request=>request.input.drinkId),[drink.id,secondDrink.id,drink.id]);
+  assert.equal(requests[0].id,requests[2].id);assert.notEqual(requests[0].id,requests[1].id);
+  await ui.store.refresh();assert.equal(ui.store.getSnapshot().prices.length,2);
+  ui.stop();const restored=setup({load:async()=>structuredClone(persisted)});await tick();
+  assert.deepEqual(restored.store.getSnapshot().prices.map(row=>[row.drink_id,row.price_cents]),[[secondDrink.id,875],[drink.id,650]]);
+  restored.stop();
 });
 
 test('refresh recovers a committed append after a lost response, without resubmitting or double-counting',async()=>{

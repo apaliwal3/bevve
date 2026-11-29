@@ -36,9 +36,9 @@ function setup(accountMode = false) {
     '@/features/impressions/impression-selector': { impressionLabels: {} },
     '@/localization/venue-copy': venueCopy, '@/features/contributions/contribution-state': { crowdClassificationLabels: {} },
   });
-  return { venue, calls, colors: theme.BevveTheme.colors, render(details = mockVenueDetails[venue.id]) {
+  return { venue, calls, colors: theme.BevveTheme.colors, render(details = mockVenueDetails[venue.id], props = {}) {
     return harness.render(() => module.BarDetailsScreen({ venue, details, account, onBack: () => calls.push('back'),
-      onComparePrices: () => calls.push('prices'), onEditImpression: () => calls.push('edit') }));
+      onComparePrices: () => calls.push('prices'), onEditImpression: () => calls.push('edit'), ...props }));
   } };
 }
 
@@ -82,6 +82,15 @@ test('hours sit to the right of the address in a separate information row below 
     assert.ok(nodes(tree).some(node => node.type === 'BookmarkButton' && node.props.barId === ui.venue.id));
     assert.deepEqual(ui.calls, []);
   }
+});
+
+test('bar details forwards pull-to-refresh so another account can reload shared languages', () => {
+  const ui = setup(true);
+  const screen = nodes(ui.render(undefined, { refreshing: true, onRefresh: () => ui.calls.push('refresh') }))
+    .find(node => node.type === 'ScreenContainer');
+  assert.equal(screen.props.refreshing, true);
+  screen.props.onRefresh();
+  assert.deepEqual(ui.calls, ['refresh']);
 });
 
 test('missing or blank hours show an honest missing-data state without inventing a schedule', () => {

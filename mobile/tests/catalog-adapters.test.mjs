@@ -44,6 +44,15 @@ test('malformed or cross-account responses fail instead of becoming successful e
   assert.throws(() => decodeSavedImpression(impression('liked',{ user_id: otherUserId }),userId));
   assert.throws(() => decodeCatalogVenue(venue({ crowd: { report_count: -1 } })));
   assert.throws(() => decodeCatalogVenue(venue({ opinions: { available: true,liked_count: 1,fine_count: 0,disliked_count: 0,total_opinions: 5,liked_percentage: 20 } })));
+  assert.throws(() => decodeCatalogVenue(venue({ pending_languages: null })));
+  assert.throws(() => decodeCatalogVenue(venue({ pending_languages: [{ code: 12 }] })));
+});
+
+test('shared pending languages survive catalog decoding separately from approved associations', () => {
+  const row = decodeCatalogVenue(venue({ languages: [{ code: 'en' }], pending_languages: [{ code: 'it' }] }));
+  assert.deepEqual(row.pending_languages, [{ code: 'it' }]);
+  assert.deepEqual(catalogDetails(row).languages.map(language => language.code), ['en']);
+  assert.equal(decodeCatalogVenue(venue()).pending_languages, undefined);
 });
 
 test('editing a server impression keeps one Profile entry with the current value', () => {

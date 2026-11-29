@@ -80,6 +80,25 @@ test('language forms require a saved impression and loading errors expose retry 
   feedback.find(node => node.props.label === 'Retry language suggestions').props.onPress(); assert.deepEqual(ui.calls[0], ['refresh']); ui.stop();
 });
 
+test('another account sees shared pending languages without owner history and refresh removes rejected or approved tags', () => {
+  const ui = setup();
+  ui.setState({ history: [] });
+  const text = props => ui.render('AccountVenueLanguages', props).filter(node => node.type === 'Text')
+    .map(node => [node.props.children].flat().join(''));
+  let labels = text({ languages: [], pendingLanguages: [{ code: 'it' }, { code: 'it' }] });
+  assert.equal(labels.filter(value => value === 'Italian · Not verified').length, 1);
+  assert.ok(!labels.includes('No languages reported yet.'));
+  // A stale owner history must not resurrect a rejected suggestion.
+  ui.setState({ history: [row] });
+  labels = text({ languages: [], pendingLanguages: [] });
+  assert.ok(labels.includes('No languages reported yet.'));
+  assert.ok(!labels.some(value => value.includes('Italian')));
+  labels = text({ languages: [{ code: 'it' }], pendingLanguages: [{ code: 'it' }] });
+  assert.equal(labels.filter(value => value === 'Italian').length, 1);
+  assert.ok(!labels.some(value => value.includes('Not verified')));
+  ui.stop();
+});
+
 test('Profile language history displays all review statuses and keeps unavailable venue metadata unavailable', () => {
   const ui = setup(), otherBar = '10000000-0000-4000-8000-000000000099'; let opened;
   ui.setState({ history: [row, { ...row, id: 'approved', status: 'approved', reviewed_at: at },

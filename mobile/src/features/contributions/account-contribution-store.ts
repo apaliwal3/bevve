@@ -4,7 +4,8 @@ import type { accountContributionRepository } from './account-contribution-repos
 
 export type ContributionOperation = { version: number; request: ContributionRequest | null; saving: boolean; error: boolean; saved: boolean };
 export const emptyContributionOperation: ContributionOperation = { version:0,request:null,saving:false,error:false,saved:false };
-export const contributionKey = (input: Pick<ContributionInput,'kind'|'barId'>) => `${input.kind}:${input.barId}`;
+export const contributionKey = (input: { kind:'crowd'|'bathroom'; barId:string } | { kind:'price'; barId:string; drinkId:string }) =>
+  input.kind === 'price' ? `${input.kind}:${input.barId}:${input.drinkId}` : `${input.kind}:${input.barId}`;
 type Snapshot = {
   status:'loading'|'ready'|'error'; refreshing:boolean; error:boolean;
   crowds:readonly SavedCrowdReport[]; bathrooms:readonly SavedBathroomReview[]; prices:readonly SavedDrinkPrice[];

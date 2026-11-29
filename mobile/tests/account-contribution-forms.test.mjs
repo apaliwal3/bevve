@@ -17,7 +17,7 @@ const formStyles=loadNativeModule('src/features/contributions/inline-form-styles
 const translation={t:createTranslator('en'),format:formatting.createLocaleFormatters('en')};
 function setup(kind,extraProps={},batchStore=null){
   const harness=hookHarness();let closed=0;
-  const names={crowd:['crowd-report-form','CrowdReportForm'],bathroom:['bathroom-review-form','BathroomReviewForm'],price:['drink-price-form','DrinkPriceForm'],language:['spoken-languages-form','SpokenLanguagesForm'],safety:['safety-information-form','SafetyInformationForm']};
+  const names={crowd:['crowd-report-form','CrowdReportForm'],bathroom:['bathroom-review-form','BathroomReviewForm'],price:['drink-price-row','DrinkPriceRow'],language:['spoken-languages-form','SpokenLanguagesForm'],safety:['safety-information-form','SafetyInformationForm']};
   const [file,name]=names[kind];
   const batching=loadNativeModule('src/features/contributions/contribution-batch.tsx', {
     react:{...harness.react,createContext:()=>({Provider:'Provider'}),useContext:()=>batchStore?{store:batchStore,saving:batchStore.getSnapshot().saving}:null},
@@ -32,7 +32,7 @@ function setup(kind,extraProps={},batchStore=null){
     '@/localization/language-provider':{useTranslation:()=>translation},'@/localization/venue-copy':copy,
     './contribution-drafts':drafts,'./extra-form-drafts':extraDrafts,'./venue-extras-state':extras,'./inline-form-styles':formStyles,
   });
-  const props={demoNotes:[],languages:[],pending:[],savedReport:null,savedReview:null,prices:[],catalog:[drink],onCancel:()=>closed++,onSubmit:()=>{},...extraProps};
+  const props={demoNotes:[],languages:[],pending:[],savedReport:null,savedReview:null,prices:[],catalog:[drink],drink,priceCents:null,onCancel:()=>closed++,onSubmit:()=>{},...extraProps};
   function render(){const tree=harness.render(()=>module[name](props));harness.effects();return [...elements(tree)];}
   return{props,render,harness,get closed(){return closed;},button(label){return render().find(node=>node.props.label===label);}};
 }
@@ -147,26 +147,106 @@ test('bathroom failures keep draft scores, disable uncertain edits and show no f
 test('price submission uses database drink IDs and serving sizes with exact comma-decimal cents and current-price prefill',()=>{
   let submitted;
   const larger={...drink,id:'10000000-0000-4000-8000-000000000500',serving_ml:500};
-  const ui=setup('price',{catalog:[drink,larger],prices:[{id:drink.id,priceCents:600}],feedback:feedback(),onSubmit:(...args)=>{submitted=args;}});
-  let radios=ui.render().filter(node=>node.props.accessibilityRole==='radio');assert.equal(radios.length,2);
-  assert.ok(radios[0].props.accessibilityLabel.includes('330'));assert.ok(radios[1].props.accessibilityLabel.includes('500'));
-  radios[0].props.onPress();assert.equal(ui.render().find(node=>node.props.accessibilityLabel==='Drink price in euros').props.value,'6.00');
-  ui.render().find(node=>node.props.accessibilityLabel==='Drink price in euros').props.onChangeText('6,50');ui.button('Submit price').props.onPress();
+  const ui=setup('price',{priceCents:600,feedback:feedback(),onSubmit:(...args)=>{submitted=args;}});
+  let input=ui.render().find(node=>node.type==='TextInput');
+  assert.ok(input.props.accessibilityLabel.includes('330'));assert.equal(input.props.value,'6.00');
+  input.props.onChangeText('6,50');ui.button('Submit price').props.onPress();
   assert.deepEqual(submitted,[drink.id,650]);assert.ok(!ui.render().some(node=>typeof node.props.children==='string'&&node.props.children.includes('saved for this demo session')));
-  radios=ui.render().filter(node=>node.props.accessibilityRole==='radio');radios[1].props.onPress();assert.equal(ui.render().find(node=>node.props.accessibilityLabel==='Drink price in euros').props.value,'');ui.harness.unmount();
+  const other=setup('price',{drink:larger});input=other.render().find(node=>node.type==='TextInput');
+  assert.ok(input.props.accessibilityLabel.includes('500'));assert.equal(input.props.value,'');
+  other.harness.unmount();ui.harness.unmount();
 });
 
 test('failed price saves preserve the original draft, and reopening restores the pending database selection without fictional fallback',()=>{
   const state={...feedback(),pending:true,error:true};
-  const ui=setup('price',{catalog:[drink],feedback:state,initialPrice:{drinkId:drink.id,priceCents:675}});
-  const nodes=ui.render();assert.equal(nodes.find(node=>node.props.accessibilityRole==='radio').props.accessibilityState.checked,true);
-  const input=nodes.find(node=>node.props.accessibilityLabel==='Drink price in euros');assert.equal(input.props.value,'6.75');assert.equal(input.props.editable,false);assert.equal(ui.button('Retry save').props.disabled,false);
+  const ui=setup('price',{feedback:state,initialPrice:675});
+  const nodes=ui.render();
+  const input=nodes.find(node=>node.type==='TextInput');assert.equal(input.props.value,'6.75');assert.equal(input.props.editable,false);assert.equal(ui.button('Retry save').props.disabled,false);
   assert.ok(!nodes.some(node=>typeof node.props.children==='string'&&node.props.children.includes('saved to your account.')));ui.harness.unmount();
 });
 
 test('an empty database drink catalog stays empty and cannot submit a fixture price',()=>{
-  const ui=setup('price',{catalog:[],feedback:feedback()});assert.equal(ui.render().filter(node=>node.props.accessibilityRole==='radio').length,0);
-  assert.equal(ui.button('Submit price').props.disabled,true);assert.ok(ui.render().some(node=>node.props.children==='No drinks are available in the catalog yet.'));ui.harness.unmount();
+  const module=loadNativeModule('src/features/contributions/drink-price-form.tsx',{
+    '@/fixtures/contribution-catalog':fixtureCatalog,'@/localization/language-provider':{useTranslation:()=>translation},
+    './drink-price-row':{DrinkPriceRow:'DrinkPriceRow'},'./inline-form-styles':formStyles,'./venue-extras-state':extras,
+  });
+  const nodes=[...elements(module.DrinkPriceForm({catalog:[],prices:[],feedbackByDrink:{},onSubmit:()=>assert.fail('Empty catalog'),onCancel:()=>{}}))];
+  assert.equal(nodes.filter(node=>node.type==='DrinkPriceRow').length,0);
+  assert.ok(nodes.some(node=>node.props.children==='No drinks are available in the catalog yet.'));
+});
+
+test('the price form renders an independent row per exact catalog serving with its own prefill and retry state',()=>{
+  const larger={...drink,id:'10000000-0000-4000-8000-000000000500',serving_ml:500};
+  const state=feedback();
+  const module=loadNativeModule('src/features/contributions/drink-price-form.tsx',{
+    '@/fixtures/contribution-catalog':fixtureCatalog,'@/localization/language-provider':{useTranslation:()=>translation},
+    './drink-price-row':{DrinkPriceRow:'DrinkPriceRow'},'./inline-form-styles':formStyles,'./venue-extras-state':extras,
+  });
+  const props={catalog:[drink,larger],prices:[{id:drink.id,priceCents:600}],feedbackByDrink:{[larger.id]:state},
+    initialPrices:{[larger.id]:850},onSubmit:()=>{},onCancel:()=>{}};
+  const rows=[...elements(module.DrinkPriceForm(props))].filter(node=>node.type==='DrinkPriceRow');
+  assert.equal(rows.length,2);assert.notEqual(rows[0].key,rows[1].key);
+  assert.equal(rows[0].props.drink,drink);assert.equal(rows[0].props.priceCents,600);assert.equal(rows[0].props.feedback,undefined);
+  assert.equal(rows[1].props.drink,larger);assert.equal(rows[1].props.priceCents,null);
+  assert.equal(rows[1].props.feedback,state);assert.equal(rows[1].props.initialPrice,850);
+});
+
+test('different drinks retain their edited prices and save together while unchanged drinks create no observations',async()=>{
+  const batch=createContributionBatch(),writes=[];
+  const second={...drink,id:'10000000-0000-4000-8000-000000000500',serving_ml:500};
+  const third={...drink,id:'10000000-0000-4000-8000-000000000700',name:'Other drink'};
+  const submit=(id,cents)=>{writes.push([id,cents]);};
+  const first=setup('price',{priceCents:600,onSubmit:submit},batch);
+  const other=setup('price',{drink:second,onSubmit:submit},batch);
+  const untouched=setup('price',{drink:third,priceCents:900,onSubmit:submit},batch);
+  first.render().find(node=>node.type==='TextInput').props.onChangeText('6,50');first.render();
+  other.render().find(node=>node.type==='TextInput').props.onChangeText('bad');other.render();untouched.render();
+  assert.equal(await batch.submit(),false);assert.deepEqual(writes,[]);
+  other.render().find(node=>node.type==='TextInput').props.onChangeText('8.75');other.render();
+  assert.equal(first.render().find(node=>node.type==='TextInput').props.value,'6,50');
+  assert.equal(other.render().find(node=>node.type==='TextInput').props.value,'8.75');
+  assert.ok(!first.render().some(node=>node.type==='PrimaryButton'));
+  assert.deepEqual(writes,[]);assert.equal(await batch.submit(),true);
+  assert.deepEqual(writes,[[drink.id,650],[second.id,875]]);
+  assert.equal(await batch.submit(),true);assert.equal(writes.length,2);
+  for(const ui of [first,other,untouched])ui.harness.unmount();
+});
+
+test('retrying the final save retries only the failed drink and keeps all other confirmed prices',async()=>{
+  const batch=createContributionBatch(),writes=[],firstState=feedback(),secondState=feedback();
+  const second={...drink,id:'10000000-0000-4000-8000-000000000500',name:'Second drink'};
+  const first=setup('price',{feedback:firstState,onSubmit:(id,cents)=>{writes.push([id,cents]);firstState.saved=true;}},batch);
+  const other=setup('price',{drink:second,feedback:secondState,onSubmit:async(id,cents)=>{
+    writes.push([id,cents]);secondState.pending=true;secondState.error=true;throw Error('offline');
+  }},batch);
+  secondState.retry=async()=>{writes.push([second.id,875]);secondState.pending=false;secondState.error=false;secondState.saved=true;};
+  first.render().find(node=>node.type==='TextInput').props.onChangeText('6.50');first.render();
+  other.render().find(node=>node.type==='TextInput').props.onChangeText('8.75');other.render();
+  assert.equal(await batch.submit(),false);first.render();other.render();
+  assert.equal(other.render().find(node=>node.type==='TextInput').props.value,'8.75');
+  assert.equal(other.render().find(node=>node.type==='TextInput').props.editable,false);
+  assert.equal(await batch.submit(),true);
+  assert.deepEqual(writes,[[drink.id,650],[second.id,875],[second.id,875]]);
+  first.harness.unmount();other.harness.unmount();
+});
+
+test('a price confirmed by history refresh after a lost response is not appended again by final save',async()=>{
+  const batch=createContributionBatch(),state=feedback();let writes=0;
+  const ui=setup('price',{feedback:state,onSubmit:async()=>{writes++;state.pending=true;state.error=true;throw Error('lost response');}},batch);
+  ui.render().find(node=>node.type==='TextInput').props.onChangeText('6.50');ui.render();
+  assert.equal(await batch.submit(),false);assert.equal(writes,1);
+  state.pending=false;state.error=false;state.saved=true;ui.render();
+  assert.equal(await batch.submit(),true);assert.equal(writes,1);ui.harness.unmount();
+});
+
+test('a saved drink price can be changed back to its original value while another contribution is pending',async()=>{
+  const batch=createContributionBatch(),writes=[];
+  const ui=setup('price',{priceCents:600,onSubmit:(_id,cents)=>{writes.push(cents);}},batch);
+  batch.register('other',{fingerprint:'pending',dirty:true,valid:true,save:async()=>{throw Error('offline');}});
+  ui.render().find(node=>node.type==='TextInput').props.onChangeText('6.50');ui.render();
+  assert.equal(await batch.submit(),false);
+  ui.render().find(node=>node.type==='TextInput').props.onChangeText('6.00');ui.render();
+  await batch.submit();assert.deepEqual(writes,[650,600]);ui.harness.unmount();
 });
 
 test('guest forms retain synchronous session-only success behavior',()=>{
@@ -193,7 +273,7 @@ test('batched sections have no local submit buttons and write only through the f
 
 test('a reopened unconfirmed account draft uses the same request retry in a batch',async()=>{
   const batch=createContributionBatch();let retries=0;
-  const ui=setup('price',{catalog:[drink],initialPrice:{drinkId:drink.id,priceCents:675},
+  const ui=setup('price',{initialPrice:675,
     feedback:{pending:true,saving:false,error:true,saved:false,retry:async()=>{retries++;}},onSubmit:()=>assert.fail('Must retry the original request')},batch);
   ui.render();assert.equal(batch.getSnapshot().pending,1);assert.equal(await batch.submit(),true);assert.equal(retries,1);
   ui.harness.unmount();
@@ -204,8 +284,7 @@ test('price, language and private report drafts share the final save without sec
   const price=setup('price',{onSubmit:(id,cents)=>{writes.push(['price',id,cents]);}},batch);
   const language=setup('language',{onSubmit:code=>{writes.push(['language',code]);}},batch);
   const safety=setup('safety',{onSubmit:input=>{writes.push(['safety',input.description]);}},batch);
-  price.render().find(node=>node.props.accessibilityRole==='radio').props.onPress();price.render();
-  price.render().find(node=>node.props.accessibilityLabel==='Drink price in euros').props.onChangeText('6,50');price.render();
+  price.render().find(node=>node.type==='TextInput').props.onChangeText('6,50');price.render();
   language.render().find(node=>node.props.accessibilityRole==='checkbox').props.onPress();language.render();
   safety.render().find(node=>node.props.accessibilityRole==='radio').props.onPress();safety.render();
   assert.equal(await batch.submit(),false);assert.deepEqual(writes,[]);

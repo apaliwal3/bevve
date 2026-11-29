@@ -266,7 +266,12 @@ prefill the owner's existing review, keeping legacy unknown fields unselected.
 All three ratings are required to save an edit, which replaces the current
 review. Prices use the database catalog and exact serving UUID, prefill the
 latest reported venue price, and accept EUR amounts from €0.50 to €100. Each
-correction appends a new observation.
+correction appends a new observation. Each catalog drink/serving now has its own
+price field. Edit several fields, then use **Save and finish** to save them together;
+unchanged drinks create no observations. Drafts, pending requests and retries are
+tracked separately per venue and exact drink, so retrying a failed final save does
+not append the already confirmed prices again. The same editor supports demo and
+signed-in contributions; no database migration is needed for multiple prices.
 
 Profile restores all crowd reports, one current bathroom review per venue and
 the user's EUR price history. Loading failures show retry controls, without
@@ -295,11 +300,18 @@ API and physical-device verification outcomes have not been recorded.
 
 After saving an impression, open **Spoken languages** in the venue's `+` editor.
 Select any number of languages, then use **Save and finish**. Confirmed suggestions
-appear immediately on your bar page with **Not verified** beside each language;
+appear on the bar page with **Not verified** beside each language;
 the empty-language message appears only when there are no associated or submitted
 languages. Guest submissions appear in the demo session too.
-Approved associations come only from the database. Account suggestions remain
-visible to their author and moderators, separate from approved public associations.
+Migration `008_shared_pending_languages.sql` makes distinct pending language codes
+visible to every signed-in account through the venue catalog. Apply it after 007;
+it has not been deployed from this workspace. It leaves submission history,
+contributor identities and review metadata private to the author and moderators.
+Approval moves a language into approved associations and removes its unverified
+tag; rejected suggestions disappear unless another pending suggestion exists for
+that language. Bar details supports pull-to-refresh; active sessions also reload
+the catalog every minute and when the app returns to the foreground. Before 008
+is deployed, the app retains the previous owner-only pending-language display.
 Multi-language saves retain confirmed choices and retry the same request ID for an
 uncertain write before continuing with the remaining choices. Settings shows
 all owned Pending, Approved and Rejected rows; they do not enter update counts or

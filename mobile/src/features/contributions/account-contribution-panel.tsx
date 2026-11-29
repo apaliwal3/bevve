@@ -11,6 +11,7 @@ import { contributionKey, emptyContributionOperation } from './account-contribut
 import { CrowdReportForm } from './crowd-report-form';
 import { BathroomReviewForm } from './bathroom-review-form';
 import { DrinkPriceForm } from './drink-price-form';
+import type { ContributionFormFeedback } from './contribution-form-feedback';
 
 const actions = [
   { kind:'crowd',title:'Report crowd',hint:'Share the live vibe',icon:'crowd' },
@@ -38,6 +39,25 @@ export function AccountContributionPanel({catalog,barId}:{catalog:AccountCatalog
     <AccountContributionFeedback />
     {!catalog.impressions[barId] ? <Text style={styles.note}>{t('Save your impression to continue to optional contributions.')}</Text>
       : state.status==='ready' && actions.map(action=>{
+        if(action.kind==='price'){
+          const feedbackByDrink:Record<string,ContributionFormFeedback>={};
+          const initialPrices:Record<string,number>={};
+          for(const drink of catalog.drinks){
+            const key=contributionKey({kind:'price',barId,drinkId:drink.id});
+            const op=state.operations[key]??emptyContributionOperation;
+            feedbackByDrink[drink.id]={pending:Boolean(op.request),saving:op.saving,error:op.error,saved:op.saved,
+              retry:()=>{if(op.request)return state.retry(key,op.request.id);}};
+            if(op.request?.input.kind==='price')initialPrices[drink.id]=op.request.input.priceCents;
+          }
+          return <OptionalContributionCard key={action.kind} titleKey={action.title} hintKey={action.hint} icon={action.icon}
+            disabled={Object.values(feedbackByDrink).some(op=>op.saving)}>
+            <DrinkPriceForm catalog={catalog.drinks} prices={catalogReadData(venue).drinks}
+              feedbackByDrink={feedbackByDrink} initialPrices={initialPrices}
+              onSubmit={(drinkId,priceCents)=>state.submit({kind:'price',barId,drinkId,priceCents},
+                (state.operations[contributionKey({kind:'price',barId,drinkId})]??emptyContributionOperation).version)}
+              onCancel={()=>{}} />
+          </OptionalContributionCard>;
+        }
         const key=contributionKey({kind:action.kind,barId});
         const op=state.operations[key]??emptyContributionOperation;
         const input=op.request?.input;
@@ -49,12 +69,9 @@ export function AccountContributionPanel({catalog,barId}:{catalog:AccountCatalog
             {action.kind==='crowd' ? <CrowdReportForm savedReport={report} feedback={feedback}
               initialLevel={input?.kind==='crowd'?input.level:undefined}
               onSubmit={level=>submit({kind:'crowd',barId,level})} onCancel={cancel}/>
-              : action.kind==='bathroom' ? <BathroomReviewForm savedReview={review} feedback={feedback}
+              : <BathroomReviewForm savedReview={review} feedback={feedback}
                 initialScores={input?.kind==='bathroom'?input:undefined}
-                onSubmit={scores=>submit({kind:'bathroom',barId,...scores})} onCancel={cancel}/>
-                : <DrinkPriceForm catalog={catalog.drinks} prices={catalogReadData(venue).drinks} feedback={feedback}
-                  initialPrice={input?.kind==='price'?input:undefined}
-                  onSubmit={(drinkId,priceCents)=>submit({kind:'price',barId,drinkId,priceCents})} onCancel={cancel}/>}
+                onSubmit={scores=>submit({kind:'bathroom',barId,...scores})} onCancel={cancel}/>}
         </OptionalContributionCard>;
       })}
   </View>;

@@ -41,3 +41,15 @@ test('query errors propagate instead of supplying fixture or empty results', asy
   const repository=catalogRepository({rpc:async()=>({data:null,error:new Error('missing migration')}),from:()=>query});
   await assert.rejects(repository.load(userId),/missing migration/);
 });
+
+test('shared pending languages load for an account with no language history or impressions', async () => {
+  const query = { select() { return query; }, order() { return query; }, eq() { return query; },
+    range: async () => ({ data: [], error: null }) };
+  const repository = catalogRepository({
+    rpc: async () => ({ data: [{ venue: venue({ pending_languages: [{ code: 'it' }] }) }], error: null }),
+    from: () => query,
+  });
+  const result = await repository.load(otherUserId);
+  assert.deepEqual(result.impressions, []);
+  assert.deepEqual(result.venues[0].pending_languages, [{ code: 'it' }]);
+});
