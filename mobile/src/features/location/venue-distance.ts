@@ -34,8 +34,8 @@ export function selectAccountVenues(venues: readonly CatalogVenueRow[], query: s
   const rows = venues.filter(row => {
     if (!`${row.name} ${row.area ?? ''}`.toLowerCase().includes(search)) return false;
     if (filter === 'Cheap') return row.drinks.some(drink => drink.price_cents <= 500);
-    if (filter === 'Quiet') return row.crowd.classification === 'quiet';
-    if (filter === 'Popular') return row.is_popular;
+    if (filter === 'Quiet') return row.crowd.score !== null && row.crowd.score < 3;
+    if (filter === 'Popular') return row.crowd.score !== null && row.crowd.score >= 3;
     return true;
   });
   if (filter !== 'Nearby') return rows;

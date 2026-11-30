@@ -72,6 +72,8 @@ The four persistent tabs are **Explore**, **Drink prices**, **Rankings** and
 - **Explore:** search by name or neighborhood, filter venues, use the map, open
   Bar Details and bookmark places. Signed-in Nearby results use foreground device
   location and real venues within 1 km.
+  Quiet includes current crowd averages below 3.0; Popular includes averages of
+  3.0 or higher. Both exclude venues without a current crowd rating.
 - **Drink prices:** compare the same catalog drink and serving across venues,
   cheapest first. Pull down to reload signed-in prices. Price submissions live
   in a bar's `+` contribution form.

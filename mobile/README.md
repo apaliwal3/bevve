@@ -170,6 +170,9 @@ cannot grant themselves access.
   cards and markers together. The map scrolls away with the cards; **Show map**
   returns to it. Marker popups open Bar Details. Leaflet/OpenStreetMap assets and
   remote photographs need network access. Guest map points are illustrative.
+  Quiet uses the current crowd average below 3.0; Popular uses 3.0 or higher.
+  These filters accept any recent contributor count and exclude unrated bars;
+  the displayed crowd classification still requires three contributors.
 - **Impressions and comparisons:** tap a bar's `+`, save an impression, then start
   comparisons when another experienced venue exists. A batch has at most three
   distinct opponents. Explicit picks save votes; skips and impression edits do

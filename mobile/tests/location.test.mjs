@@ -65,10 +65,23 @@ test('Nearby uses unrounded 1 km distances, excludes samples and missing fixes, 
 
 test('existing account filters and neighborhood search work without location and never borrow a fixture distance', () => {
   const cheap = venue({ id: 'cheap', area: 'Navigli', is_demo: false, drinks: [{ price_cents: 400 }] });
-  const quiet = venue({ id: 'quiet', crowd: { classification: 'quiet' } }), popular = venue({ id: 'popular', is_popular: true });
+  const quiet = venue({ id: 'quiet', crowd: { score: 2.5, classification: null } });
+  const popular = venue({ id: 'popular', crowd: { score: 3, classification: null }, is_popular: false });
   const rows = [cheap, quiet, popular];
   assert.deepEqual(selectAccountVenues(rows, '', 'Cheap', null), [cheap]); assert.deepEqual(selectAccountVenues(rows, '', 'Quiet', null), [quiet]);
   assert.deepEqual(selectAccountVenues(rows, '', 'Popular', null), [popular]); assert.deepEqual(selectAccountVenues(rows, ' NAVIGLI ', 'All', null), [cheap]);
+});
+
+test('Quiet and Popular split current crowd averages at 3 regardless of editorial flags or contributor count', () => {
+  const rated = score => venue({ id: `score-${score}`, crowd: { score, report_count: 1, classification: null }, is_popular: score < 3 });
+  const rows = [rated(1), rated(2.999), rated(3), rated(3.001), rated(5), venue({ id: 'unrated', is_popular: true })];
+  assert.deepEqual(selectAccountVenues(rows, '', 'Quiet', null).map(row => row.id), ['score-1', 'score-2.999']);
+  assert.deepEqual(selectAccountVenues(rows, '', 'Popular', null).map(row => row.id), ['score-3', 'score-3.001', 'score-5']);
+  assert.deepEqual(selectAccountVenues(rows, 'not found', 'Quiet', null), []);
+  assert.deepEqual(selectAccountVenues(rows, 'not found', 'Popular', null), []);
+  const updated = rows.map(row => row.id === 'score-3' ? { ...row, crowd: { ...row.crowd, score: 2.5 } } : row);
+  assert.ok(selectAccountVenues(updated, '', 'Quiet', null).some(row => row.id === 'score-3'));
+  assert.ok(!selectAccountVenues(updated, '', 'Popular', null).some(row => row.id === 'score-3'));
 });
 
 test('location decoding rejects stale, non-finite, invalid and too imprecise readings and projects only needed fields', () => {

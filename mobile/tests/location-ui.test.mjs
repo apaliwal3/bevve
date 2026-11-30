@@ -39,6 +39,33 @@ function setup() {
 const copy = nodes => nodes.filter(node => node.type === 'Text').flatMap(node => [node.props.children].flat()).filter(value => typeof value === 'string');
 const chip = (nodes, label) => nodes.find(node => node.type === 'Pressable' && [...elements(node)].some(child => child.props.children === label));
 
+test('Quiet and Popular cards and map markers update when a refreshed crowd average crosses 3', async () => {
+  const ui = setup();
+  ui.catalog.venues = ui.catalog.venues.map((row, index) => ({ ...row,
+    crowd: { ...row.crowd, score: index === 0 ? 2.8 : index === 1 ? 3 : null, report_count: index < 2 ? 1 : 0 },
+    is_popular: index !== 1,
+  }));
+  const visible = () => {
+    const nodes = ui.render();
+    const ids = nodes.filter(node => node.type === 'VenueCard').map(node => node.props.venue.id);
+    assert.deepEqual(nodes.find(node => node.type === 'ScreenContainer').props.pins.map(pin => pin.id), ids);
+    return ids;
+  };
+  chip(ui.render(), 'Quiet').props.onPress();
+  assert.deepEqual(visible(), ['far']);
+  chip(ui.render(), 'Popular').props.onPress();
+  assert.deepEqual(visible(), [barId]);
+  ui.catalog.refresh = async () => {
+    ui.catalog.venues = ui.catalog.venues.map(row => row.id === barId ? { ...row, crowd: { ...row.crowd, score: 2.9 } } : row);
+  };
+  await ui.render().find(node => node.type === 'ScreenContainer').props.onRefresh();
+  assert.deepEqual(visible(), []);
+  assert.ok(chip(ui.render(), 'Popular').props.accessibilityState.selected);
+  chip(ui.render(), 'Quiet').props.onPress();
+  assert.deepEqual(visible(), ['far', barId]);
+  ui.stop();
+});
+
 test('Explore uses the shared automatic location session and Nearby waits for a fix without claiming zero results', () => {
   const ui = setup();ui.set({status:'locating',fix:null}); let nodes = ui.render(); assert.deepEqual(ui.calls, []); assert.equal(nodes.filter(node => node.type === 'VenueCard').length, 3);
   chip(nodes, 'Nearby').props.onPress(); assert.deepEqual(ui.calls, []);

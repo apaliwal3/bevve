@@ -56,6 +56,9 @@ name,address,latitude,longitude,is_demo,area,city,vibe,image_url,opening_hours_l
 | `vibe`, `image_url`, `opening_hours_label` | Blank/NULL because these details were not consistently established |
 | `is_popular` | `false`; research does not assign popularity |
 
+Explore's Popular filter uses the current crowd average (3.0 or higher),
+independently of this stored editorial flag. Quiet uses averages below 3.0.
+
 Blank metadata means unavailable, not a claim that a venue lacks that attribute.
 Optional photos, vibe and hours can be populated later by a catalog administrator.
 The source file includes contact/category fields outside the app's schema.

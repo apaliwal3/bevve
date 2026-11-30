@@ -17,8 +17,10 @@ export function filterVenues(venues: readonly Venue[], query: string, filter: Ve
         return venue.startingPriceCents !== null && venue.startingPriceCents <= 500;
       case 'Quiet':
         return crowdFor(venue).isQuiet;
-      case 'Popular':
-        return venue.isPopular;
+      case 'Popular': {
+        const score = crowdFor(venue).score;
+        return score !== null && score >= 3;
+      }
       default:
         return true;
     }
