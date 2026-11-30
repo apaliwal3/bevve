@@ -1,60 +1,103 @@
-# Milan bars CSV
+# Milan bar import
 
-`milan-bars-50.csv` is formatted for the app's `public.bars` table as defined by migrations 001–006 in `bevve-backend/supabase/migrations/`. It contains 50 distinct real venues in Milano, Italy, researched on **25 November 2026**.
+This directory contains **50 distinct real venues in Milano, Italy**, researched
+on **25 November 2026**. Use the import CSV to populate bevve's Supabase catalog;
+use the source CSV to inspect the research behind each row.
+
+| File | Use |
+| --- | --- |
+| [milan-bars-50.csv](milan-bars-50.csv) | Import into `public.bars`; contains only database columns |
+| [milan-bars-50.sources.csv](milan-bars-50.sources.csv) | Research and coordinate references; do not import directly into `bars` |
+
+## Before importing
+
+Set up Supabase using the [backend guide](../bevve-backend/README.md#supabase-setup).
+The CSV's columns match the schema introduced by migrations 001–002; later
+migrations add app features without changing this import format. A fresh project
+should receive all current migrations, 001–009, for the full app.
+
+Use a project administrator or another account with catalog-write privileges.
+The mobile app's ordinary authenticated role can read bars but cannot import them.
+This is an **initial insert**, not an upsert: IDs are generated on each import,
+so importing the same file again can create duplicate venues.
+
+## Import with Supabase Table Editor
+
+1. Open the intended project's Table Editor and select **`public.bars`**.
+2. Choose its CSV import action and upload **`milan-bars-50.csv`**.
+3. Map headers to the same-named columns. Keep blank optional fields as SQL NULL.
+   Do not add an ID column; PostgreSQL generates `id` and `created_at`.
+4. Review and import the 50 rows once. Check that names, coordinates, NULL metadata
+   and `is_demo = false` were stored as expected.
+5. Sign in to the mobile app and pull down on Explore to refresh the catalog.
+   Nearby requires permission and a device fix within 1 km of a real venue.
+
+If you already imported this dataset, reconcile existing rows by their stable
+IDs before applying changes. Do not deduplicate by address alone: MAG I Navigli
+and Backdoor43 are separate venues at the same address; BOB and BOB - The Other
+Side are separate adjacent venues.
 
 ## Import columns
+
+The file is UTF-8 CSV with standard quoting, one header and 50 data rows:
 
 ```text
 name,address,latitude,longitude,is_demo,area,city,vibe,image_url,opening_hours_label,is_popular
 ```
 
-| Column | Value |
+| Column | Contents |
 | --- | --- |
-| `name` | Researched public venue name, distinguishing branches. |
-| `address` | Published street address, postal code when established, city, and country. |
-| `latitude`, `longitude` | Reviewed map coordinates in decimal degrees. |
-| `is_demo` | `false` for every real venue. |
-| `area` | Map neighborhood/quarter associated with the reviewed location. |
-| `city` | Milano. |
-| `vibe`, `image_url`, `opening_hours_label` | Empty, representing SQL NULL, because these fields were not consistently established. |
-| `is_popular` | `false`, the table's default editorial flag; no popularity claim is inferred from research. |
+| `name` | Public venue name, distinguishing branches |
+| `address` | Published street address, postal code when established, city and country |
+| `latitude`, `longitude` | Reviewed map coordinates in decimal degrees |
+| `is_demo` | `false` for every venue |
+| `area` | Map neighborhood/quarter for the reviewed location |
+| `city` | Milano |
+| `vibe`, `image_url`, `opening_hours_label` | Blank/NULL because these details were not consistently established |
+| `is_popular` | `false`; research does not assign popularity |
 
-`id` and `created_at` are omitted so PostgreSQL generates their existing UUID and timestamp defaults. The CSV contains only actual `bars` columns; the original category, contact details, and source information are preserved in the separate reference file.
+Blank metadata means unavailable, not a claim that a venue lacks that attribute.
+Optional photos, vibe and hours can be populated later by a catalog administrator.
+The source file includes contact/category fields outside the app's schema.
 
-The file uses UTF-8, comma-separated fields, standard CSV quoting, and one header row plus 50 data rows. It is designed for an initial insert: each import receives newly generated IDs.
+## Coordinates and provenance
 
-Use Supabase Table Editor's CSV import for `public.bars`, mapping headers to the matching columns and keeping empty optional fields as NULL. Import through an account with catalog write privileges; the app's authenticated role has read access to this table.
+Coordinates were reviewed against venue names and researched addresses. The
+selected points comprise 40 venue map points, six host-hotel points, three
+verified address/entrance points (Deus Café Isola, Mio Lab and Morgan's Milano),
+and one publisher pin for Bar Nico corroborated by another published coordinate.
+Similar-name businesses, out-of-city results and street-center matches were rejected.
 
-## Coordinate sources and precision
+These points support approximate discovery distances, not surveyed GPS precision.
+Hotel/entrance points identify a building; rooftop floors are not encoded.
 
-Coordinates were reviewed against venue names and researched addresses. Similar-name businesses, results outside Milano, and street-center results were rejected. The selected locations are:
+OpenStreetMap coordinate data: **© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)**,
+under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+The original Nominatim lookups used a single-threaded, cached, one-time process
+below one request per second; see the [usage policy](https://operations.osmfoundation.org/policies/nominatim/).
+Bar Nico's pin came from [TuttaMilano](https://www.tuttamilano.it/bar-nico-milano-49510)
+and was corroborated by [The Direct Index](https://directindex.org/r/barnicomilano.com).
 
-- 40 venue map points.
-- 6 host-hotel map points for bars inside those hotels.
-- 3 verified address/entrance points: Deus Café Isola, Mio Lab, and Morgan's Milano.
-- 1 publisher map pin for Bar Nico, cross-checked against a second published coordinate.
+## Read the source file
 
-These are map locations suitable for discovery and approximate distance calculation. A host-hotel or entrance point represents the building location; rooftop floors are not encoded. Map coordinates are not surveyed GPS measurements.
+Match import and reference rows by their unique `name` values. The source CSV
+retains the original 15 research columns and adds coordinates, match type,
+coordinate source/query URLs and coordinate research date. Additional source URLs
+are separated by ` | `.
 
-OpenStreetMap coordinate data: **© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)**, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Lookups used a single-threaded, cached, one-time process limited to less than one request per second, following the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/). Bar Nico's selected pin is from [TuttaMilano](https://www.tuttamilano.it/bar-nico-milano-49510), corroborated by [The Direct Index](https://directindex.org/r/barnicomilano.com).
+Forty-one rows use a venue/operator website as their primary source. Nine use a
+tourism board, district guide, publisher, listing, event organizer or brand partner,
+identified in `source_type`. Notes include hotel-bar access and entrance details.
 
-## Reference file
+The research date records consultation time, not publication time or a guarantee
+of current operation. Known permanent closures found at research time were
+excluded. Phone numbers and email addresses were not tested by contacting venues.
+Blank reference cells indicate unavailable, unconfirmed or conflicting information.
 
-`milan-bars-50.sources.csv` preserves the original 15 research columns and adds latitude, longitude, coordinate match type, coordinate source URL, geocoding query URL, and coordinate research date. Match rows by their unique `name` values. This file is a reference dataset and includes columns outside the app's schema.
+## Recorded validation
 
-Each row includes a supporting venue source URL. Forty-one rows use a venue's or operator's official website as their primary source. The other nine use a tourism board, district guide, publisher, business listing, event organizer, or brand partner, identified in `source_type`. Additional supporting pages appear in `additional_source_urls`, separated by ` | `.
-
-Details were transcribed from public web pages and search-indexed page content. The research date records when sources were consulted; it is not their publication date or a guarantee of current operation. Known permanent closures found during research were excluded. Contact numbers and email addresses were not tested by contacting businesses. Empty reference cells mean unavailable, unconfirmed, or omitted because sources conflict.
-
-MAG I Navigli and Backdoor43 are separate venues at the same address. BOB and BOB - The Other Side are separate adjacent venues. Hotel bars and visitor-entrance qualifications are recorded in the reference notes.
-
-## Validation
-
-The CSV was imported into a temporary local PostgreSQL database using all six app migrations. Validation checked that:
-
-- All 50 rows import with the table's actual constraints.
-- UUIDs and creation timestamps are generated by the database.
-- Empty optional metadata imports as NULL.
-- All 50 results from `get_venue_catalog` pass the app's shared mobile decoder.
-
-The hosted catalog and application source code were not modified.
+The original dataset was imported into a temporary PostgreSQL database with
+migrations 001–006. That check confirmed all 50 rows met constraints, generated
+UUIDs/timestamps, kept blank optional metadata as NULL and passed the shared
+mobile catalog decoder. That validation did not import data into hosted Supabase
+or change application code. Refresh source details before treating them as current.

@@ -1,198 +1,278 @@
-# Bevve backend starter
+# bevve backend
 
-A backend foundation for the bevve plan: database schema, access rules, database functions, and TypeScript services. No UI, Expo project, or web server is included. This is a starter to connect and validate against your own Supabase project.
+This directory contains bevve's Supabase/PostgreSQL schema, access policies,
+database functions, TypeScript services and automated checks. The mobile app
+connects directly to Supabase. There is **no backend HTTP server or `npm start`
+command** in this package.
 
-## Files to start with
+To start the frontend, follow [mobile setup](../mobile/README.md) and run
+`npx expo start --go --tunnel` from `mobile/`.
 
-- `supabase/migrations/001_backend.sql`: tables, constraints, authentication profile trigger, row-level security, crowd/bathroom aggregates, price comparison, and moderation.
-- `supabase/migrations/002_catalog_impressions.sql`: mobile catalog metadata, aggregate reads and private per-user impressions.
-- `supabase/migrations/003_personal_comparisons.sql`: retry-safe explicit comparison submission with owner and timestamp assigned by the server. Locally tested; owner confirmed hosted deployment on 2026-11-23.
-- `supabase/migrations/004_venue_contributions.sql`: retry-safe crowd/price writes and a private own-price history RPC. Locally tested; owner confirmed hosted deployment on 2026-11-23.
-- `supabase/migrations/005_language_suggestions.sql`: private language suggestions, retry receipts and moderator approval/rejection. Owner confirmed deployment and passing hosted SQL checks on 2026-11-23.
-- `supabase/migrations/006_account_safety.sql`: retry-safe private incident submission and review, plus moderator-access RPC. Owner confirmed deployment and verification on 2026-11-23.
-- `supabase/migrations/007_saved_bars.sql`: private per-account Want to visit bookmarks, with owner-only reads/inserts/deletes and unique user/venue pairs. Apply after 006; local checks are in `supabase/tests/saved-bars.sql`.
-- `supabase/migrations/008_shared_pending_languages.sql`: shares distinct pending language codes through the venue catalog for display as Not verified across accounts. Apply after 007; not deployed from this workspace.
-- `supabase/migrations/009_turkish_language.sql`: allows Turkish (`tr`) in language suggestions and submission validation. Apply after 008; not deployed from this workspace.
-- `supabase/seed.sql`: three fictional venues and two standardized drinks.
-- `src/services/`: functions the future mobile app can call.
-- `src/logic/eloRanking.ts`: personal rankings from pairwise comparisons.
-- `tests/logic.test.ts`: executable ranking and validation tests.
-- `connect.ts`: signs into Supabase and checks profile, venue, and crowd-summary reads.
-- `docs/architecture.md`: responsibilities, decisions, and remaining work.
-- `docs/database-checks.md`: checks to perform after connecting Supabase.
+## Install dependencies
 
-## Setup
+Use **Node.js 24.x, version 24.3 or newer**, with npm, matching the frontend.
+The scripts execute TypeScript directly with Node. From the repository root:
 
-1. Install Node.js 22.6 or newer.
-2. Open this directory in your editor and run:
+```sh
+cd bevve-backend
+npm ci
+npm run check
+npm test
+```
 
-   ```sh
-   npm install
-   npm test
-   npm run check
-   ```
+These local checks need no environment file or hosted Supabase project. Each
+project has its own `package-lock.json` and dependency install.
 
-3. On a fresh empty Supabase project, run migrations 001–006 in order in SQL Editor, followed by `supabase/seed.sql`. Each migration is applied once. On the existing configured project, 001–006 are deployed and must not be rerun. The seed script can be rerun.
-4. Create `.env` in this directory with the project URL and **publishable** key, using the variable names in the connection check below. This starter does not load `.env` automatically; the check uses Node's `--env-file` option.
-5. Use `authService` to create an account. Confirm the email when required by your project's authentication settings, then sign in. New accounts automatically receive a profile.
-6. Complete `docs/database-checks.md` before sharing the app with others.
+## Supabase setup
 
-Example for a Node/TypeScript environment that loads `.env`:
+### Fresh project
+
+1. Create a Supabase project and open its SQL Editor as the project administrator.
+2. Run each file in `supabase/migrations/` **once, in numeric order, 001 through
+   009**. Execute the complete file, including its transaction. The migration table
+   below lists what each file enables.
+3. Optionally run `supabase/seed.sql`. It creates three fictional sample venues,
+   two exact drink servings and sample language associations using fixed IDs.
+   Its conflict handling allows the seed to be rerun. It does not create users,
+   crowd reports, safety summaries or real Milan bars.
+4. Enable email/password authentication. Create an account through the mobile app
+   and confirm its email if required by your Auth settings. The database trigger
+   creates a profile. Configure Site URL, recovery redirects and email delivery
+   using the [frontend authentication guide](../mobile/README.md#authentication-and-password-recovery).
+5. Configure the frontend's public project URL/key. Configure this package's
+   `.env` only if you want to run the hosted connection/API checks below.
+6. Run the hosted SQL checks and device scenarios before relying on a new
+   deployment. Local tests do not exercise hosted Auth, PostgREST or email delivery.
+
+The seed is useful for the connection checks, which require nonempty venue and
+drink catalogs. For real venue data, see the [Milan import guide](../data/milan-bars-50.README.md).
+Only real `is_demo = false` venues with accurate coordinates participate in Nearby.
+The seed's fictional coordinates do not provide real discovery results.
+
+### Existing project
+
+Check the project's applied migrations with its maintainer or deployment records,
+then apply only missing files in order. Migrations are schema changes and are
+not general-purpose scripts to rerun.
+
+Earlier project notes record migrations 001–006 as deployed, with owner
+confirmations on 22–23 November 2026. They do not establish today's deployment
+state. Deployment of 007 has not been confirmed in these notes; 008 and 009 were
+prepared locally without being deployed from this workspace. Verify the actual
+project before applying changes. In particular, Turkish submissions require 009.
+
+### Migrations
+
+All paths below are relative to `supabase/migrations/`.
+
+| File | Enables |
+| --- | --- |
+| [001_backend.sql](supabase/migrations/001_backend.sql) | Core tables, Auth profile trigger, row-level security, aggregates, price comparison and moderation |
+| [002_catalog_impressions.sql](supabase/migrations/002_catalog_impressions.sql) | Catalog metadata, aggregate reads and private editable venue impressions |
+| [003_personal_comparisons.sql](supabase/migrations/003_personal_comparisons.sql) | Retry-safe comparison votes with server-assigned owner/time |
+| [004_venue_contributions.sql](supabase/migrations/004_venue_contributions.sql) | Retry-safe crowd/price submissions and private EUR price history |
+| [005_language_suggestions.sql](supabase/migrations/005_language_suggestions.sql) | Private language suggestions, request receipts and moderator decisions |
+| [006_account_safety.sql](supabase/migrations/006_account_safety.sql) | Retry-safe private incidents, review and public summaries |
+| [007_saved_bars.sql](supabase/migrations/007_saved_bars.sql) | Private Want to Try bookmarks, unique per user/venue |
+| [008_shared_pending_languages.sql](supabase/migrations/008_shared_pending_languages.sql) | Distinct pending language codes in the shared venue catalog |
+| [009_turkish_language.sql](supabase/migrations/009_turkish_language.sql) | Turkish (`tr`) in suggestion constraints and submission validation |
+
+## Configure hosted checks
+
+From `bevve-backend/`, copy the example **only if `.env` does not already exist**:
+
+```sh
+cp .env.example .env
+```
+
+Edit the existing file when already configured. Set:
+
+```dotenv
+EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_YOUR_KEY
+TEST_EMAIL=your-confirmed-test-account@example.com
+TEST_PASSWORD=your-test-account-password
+```
+
+Use the Supabase base project URL without a service path and the same project's
+publishable key. The test account must exist and be confirmed when email
+confirmation is enabled. Keep `.env` out of Git. Test credentials stay in this
+package; do not copy them into `mobile/.env.local` or give them an `EXPO_PUBLIC_`
+prefix. A service-role key bypasses access policies and is unsuitable for these
+user-access checks or the mobile app.
+
+The npm check scripts load `.env` through Node's `--env-file` option. The service
+library itself takes configuration explicitly and does not load an environment file.
+
+## Validation
+
+Run commands from `bevve-backend/`.
+
+| Command or script | Environment and effect |
+| --- | --- |
+| `npm run check` | Local TypeScript check; no hosted calls |
+| `npm test` | Local logic/service tests and isolated PostgreSQL tests; no hosted calls |
+| `npm run check:connection` | Uses `.env`; signs in and performs read-only application-data checks against the hosted project |
+| `npm run check:impressions` | Uses `.env`; writes a sample impression, reloads it through a second session and edits it |
+| `supabase/tests/*.sql` | Run complete files as administrator in SQL Editor; fixtures roll back on success/failure |
+
+### Local checks
+
+```sh
+npm run check
+npm test
+```
+
+The database tests use PGlite with a small Supabase Auth table/role shim. They
+apply all nine migrations and the seed, exercise ownership and retry behavior,
+check rollback, deliberately break policies to verify failures, and test pagination.
+Turkish coverage includes submission/replay, cross-account pending display and
+moderator approval. This validates PostgreSQL behavior locally, not the deployed
+schema or the actual GoTrue/PostgREST services.
+
+### Hosted connection check
+
+```sh
+npm run check:connection
+```
+
+With at least two venues and a drink, expect **27 passing checks**. The unchanged
+seed supplies three venues and two drinks; a real populated project can have more.
+The script reads profiles, catalogs, summaries, rankings and incident projections,
+and verifies signed-out denial. It prints check labels/counts rather than account
+records or credentials. Sign-out is local to the check client's session.
+
+If it fails, first check `.env` names, the base URL, publishable key, account
+confirmation, nonempty catalogs and the required migrations. A passing connection
+check does not verify every feature's writes or moderation.
+
+### Hosted impression write check
+
+```sh
+npm run check:impressions
+```
+
+Use a test account and an existing sample venue. The script saves an impression,
+reloads it through another sign-in and edits the same row. It restores a previous
+impression value if one existed; that restore is another write and does not restore
+the original update timestamp. If there was no prior impression, it leaves one
+sample impression on the test account. Other device sessions are not revoked.
+
+### Hosted SQL checks
+
+After applying the relevant migrations, open each file below in SQL Editor and
+run the **entire file** as administrator. Their fixtures roll back; saving a
+copy in the dashboard is optional. The repository files remain the source.
+
+| File in `supabase/tests/` | Main coverage |
+| --- | --- |
+| [access.sql](supabase/tests/access.sql) | Ownership, protected columns, aggregates, moderation and anonymous restrictions |
+| [catalog-impressions.sql](supabase/tests/catalog-impressions.sql) | Impression privacy/upserts, eligibility, catalog and exact-serving price contracts |
+| [personal-comparisons.sql](supabase/tests/personal-comparisons.sql) | Required impressions, immutable votes, server identity/time and safe retries |
+| [venue-contributions.sql](supabase/tests/venue-contributions.sql) | Crowd/price history, bathroom edits, currencies, servings and private reads |
+| [language-suggestions.sql](supabase/tests/language-suggestions.sql) | Private suggestion history, duplicate requests, review and permissions |
+| [account-safety.sql](supabase/tests/account-safety.sql) | Private reports, reviewed summaries and retry/ownership rules |
+| [saved-bars.sql](supabase/tests/saved-bars.sql) | Bookmark ownership, uniqueness, removal and rating independence |
+
+See [database scenarios](docs/database-checks.md) for account A/B/moderator checks
+and [frontend device checks](../mobile/README.md#device-checklist) for native flows.
+The historical notes record hosted read-only/impression checks on 22 November
+2026 and owner-confirmed language/safety checks on 23 November. Rerun relevant
+checks against the project you are using; those records are not a fresh audit.
+
+## Use the service library
+
+The exported factory name remains `createBarHopClient` for compatibility. Example
+from a Node/TypeScript entry point in this directory, with environment values
+already loaded:
 
 ```ts
-import { createBarHopClient, authService, barsService, crowdService } from './src/index.ts';
+import { createBarHopClient, authService, barsService } from './src/index.ts';
 
 const client = createBarHopClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL!,
   process.env.EXPO_PUBLIC_SUPABASE_KEY!,
   { auth: { persistSession: false } }
 );
-const auth = authService(client);
-await auth.signIn('YOUR_ACCOUNT_EMAIL', 'YOUR_ACCOUNT_PASSWORD');
+
+await authService(client).signIn(
+  process.env.TEST_EMAIL!,
+  process.env.TEST_PASSWORD!
+);
 const bars = await barsService(client).listBars();
-console.log(bars);
-// After selecting a venue:
-// await crowdService(client).submitCrowdReport(barId, 3);
-// console.log(await crowdService(client).getBarCrowd(barId));
 ```
 
-For Expo later, pass `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` explicitly and configure a secure session storage adapter and token refresh lifecycle. The standalone starter deliberately has no React Native dependencies.
+Use a client scoped to the current user. A future HTTP server should create
+separate authenticated clients per request. The mobile app already has its own
+Supabase client, native session storage and refresh lifecycle in `mobile/src/lib/`
+and `mobile/src/features/auth/`.
 
-Never use a service-role or secret key in the mobile app. For a future web server, create a separate authenticated client per request; do not share a signed-in client between users.
-
-## Check the Supabase connection
-
-`connect.ts` signs in with an existing test account and runs 27 read-only
-checks against the seeded project: profiles, catalogs, summaries, rankings,
-incident reads, signed-out table access and signed-out RPC rejection. It prints
-only check names and counts, never account records or credentials. Its local-scope
-sign-out leaves other sessions for that account intact.
-
-Apply the migration and optional demo seed first, then create and confirm a test account as required by your Supabase Auth settings. Add the following to `bevve-backend/.env`:
-
-```dotenv
-EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
-EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_YOUR_KEY
-TEST_EMAIL=your-test-account@example.com
-TEST_PASSWORD=your-test-account-password
-```
-
-Keep `.env` out of Git. `TEST_EMAIL` and `TEST_PASSWORD` are local test credentials; do not give them an `EXPO_PUBLIC_` prefix or embed them in the mobile app.
-
-From `bevve-backend`, using Node.js 24 or newer, run:
-
-```sh
-npm run check:connection
-```
-
-With the unchanged demo seed, expect three venues and 27 passing checks. Missing Supabase configuration usually means the `.env` variable names do not match those read by the script. Authentication errors require checking the test credentials and account confirmation status.
-
-For the original ownership, write permissions and moderation checks, run the entire
-`supabase/tests/access.sql` in the project SQL Editor as postgres. It uses one
-command for dependent checks and rolls back its test users, catalog entries,
-contributions and helpers on success or failure. Saving the query in the dashboard
-is optional; keep this repository file as the maintained version.
-
-After applying migration 002, also run the entire
-`supabase/tests/catalog-impressions.sql`. It verifies impression privacy/upserts,
-server-controlled fields, demo exclusion, community percentages and catalog
-serving/price contracts, rolling back all fixtures.
-
-`npm run check:impressions` is a separate API write check using the existing test
-account and an existing sample venue. It saves, signs in through a second client,
-reloads and edits an impression. It restores a previous impression if one existed;
-otherwise one sample impression remains. Other device sessions are not revoked.
-
-`npm test` also runs the migration, seed and access script in an isolated PGlite
-PostgreSQL runtime with a minimal Supabase Auth schema/role shim. It checks repeat
-execution/rollback and deliberately breaks an ownership policy to ensure the
-check fails. This does not replace hosted Auth, PostgREST or device verification.
-See `docs/database-checks.md` for additional scenarios.
-
-## Moderator setup
-
-After the moderator has signed up, a project administrator can run the following in the Supabase SQL Editor, replacing the placeholder with the account's UUID:
-
-```sql
-insert into private.moderators(user_id) values ('MODERATOR_ACCOUNT_UUID');
-```
-
-Users cannot grant themselves this role. A signed-in moderator can retrieve pending reports with:
-
-```ts
-const { data, error } = await client.from('incident_reports')
-  .select('*').eq('status', 'pending');
-```
-
-Use `safetyService(client).moderateIncident(reportId, 'approved', publicSummary)` to publish a reviewed summary, or pass `'rejected'` to reject it. Public records omit reporter identities and original descriptions. Review is not independent verification.
-
-## Validation status
-
-On 2026-11-22, all 27 hosted read-only checks passed. The project owner applied
-migration 002 and passed the hosted catalog/impression SQL check. The API write
-check also confirmed save, reload through a second sign-in session, and edit
-without adding a second row. One sample impression remains on the test account.
-
-Local PostgreSQL tests cover all six migrations, repeatable rollback checks, broken
-ownership policies, and catalog pagination beyond fifty rows. These do not replace
-physical-device checks or full GoTrue/PostgREST write coverage for the remaining
-features. Mobile catalog reads and impression writes are connected. Personal
-comparisons and ordinal rankings are implemented and require migration 003;
-crowd/bathroom/price contributions require migration 004. Account language suggestions
-and review UI require migration 005. Account incident submission, private history,
-moderation and published-summary reads are implemented for migration 006.
-
-The owner confirmed migrations 003 and 004 were deployed through Supabase SQL
-Editor on 2026-11-23. Do not rerun migrations 001–004. The entire
-`supabase/tests/personal-comparisons.sql` can be run in SQL Editor. The check rolls back all
-fixtures and verifies ownership, required saved impressions, immutable votes,
-server time, duplicate retries, conflicting request IDs and anonymous denial.
-Local PostgreSQL checks pass; hosted results for this SQL check, actual comparison
-RPC checks and physical-device verification have not been reported.
+### Comparisons and contributions
 
 `rankingsService(client).submitComparison(winnerBarId, loserBarId, requestId)`
-requires a UUID generated once for the explicit choice and reused for retries.
-The RPC returns the confirmed vote and never updates an existing vote. Different
-request IDs represent different explicit choices. It requires the caller to have
-saved an impression for both venues. Existing history and original ownership/
-column-level restrictions are preserved.
-
-Migration 004 is deployed. `supabase/tests/venue-contributions.sql` can be run in
-SQL Editor; it rolls back all fixtures. Local tests pass; hosted results for this
-SQL check and actual contribution RPC/device verification have not been reported.
+requires saved impressions for both venues. Generate a UUID once for an explicit
+choice and reuse it for retries. Confirmed votes are immutable; a new request ID
+represents a new vote. Impressions and skipped comparisons do not affect Elo.
 
 `submit_crowd_report(requestId, barId, level)` and
 `submit_drink_price(requestId, barId, drinkId, priceCents)` derive the owner from
-Auth and return the confirmed row. Reuse each request UUID when retrying the
-same submission. Conflicting reuse fails. Price writes accept only EUR values
-from 50 to 10000 cents and rely on catalog foreign keys for exact serving identity.
-`get_my_drink_prices(offset)` returns only the caller's EUR history in stable
-500-row pages. Raw price reads remain denied. Existing direct service writes
-remain available for legacy clients; the connected mobile repository uses the
-new retry-safe RPCs. Bathroom writes use the existing owned upsert/read contract,
-preserve the row identity and original creation time, and return the saved review.
+Auth. Repeated identical requests return the confirmed row; conflicting reuse
+fails. Prices accept EUR values from 50 to 10000 cents and exact catalog serving
+IDs. Corrections append observations. `get_my_drink_prices(offset)` returns only
+the caller's EUR history in stable 500-row pages; raw price-table reads remain denied.
+Bathroom edits upsert the owner's existing review and retain its row identity.
 
-## Venue-language suggestions (migration 005)
+### Venue-language suggestions (migration 005)
 
-The owner confirmed migration 005 was deployed, the language feature works, and
-[`supabase/tests/language-suggestions.sql`](supabase/tests/language-suggestions.sql)
-passed on Supabase on 2026-11-23. Do not rerun migrations 001–005. The SQL check
-rolls back fixtures on success or failure and may be rerun. Detailed API/device
-verification outcomes have not been recorded. No SQL administration connection
-is available in this workspace.
+`languagesService(client)` exposes `getMySuggestions()`,
+`submitSuggestion({ id, barId, code })`, `getModerationQueue()` and
+`moderateSuggestion(id, decision)`. Generate and retain each request UUID for
+retries. With migration 009, the shared catalog supports English, Italian,
+Spanish, French, German, Portuguese, Arabic, Japanese and Turkish.
 
-`languagesService(client)` offers `getMySuggestions()`, `submitSuggestion(request)`,
-`getModerationQueue()` and `moderateSuggestion(id, decision)`. A request contains
-`{ id, barId, code }`; create the UUID once and reuse it on retries. Auth derives
-the owner and the database supplies timestamps/status. Only the eight shared
-catalog codes are accepted. Duplicate pending suggestions from the same account,
-venue and language coalesce. Private receipts preserve every accepted request ID
-so a retry after review returns the same suggestion. Reusing an ID for another
-owner or payload fails. New requests after rejection preserve the older history.
+Duplicate pending suggestions from the same account/bar/language coalesce.
+Private receipts preserve request IDs even after review. Approval adds a language
+with community evidence without overwriting an existing association. Rejection
+publishes no association. Identical review retries succeed; conflicting decisions
+fail. New requests after rejection keep earlier history.
 
-The existing `private.moderators` allowlist controls review access. To designate
-a moderator, deliberately choose a confirmed Auth user's UUID and run this in
-SQL Editor as administrator, replacing the placeholder:
+Migration 008 adds distinct `pending_languages` to the venue catalog. These appear
+as **Not verified** across accounts, separately from approved `languages`.
+Approved associations suppress duplicate pending tags. Contributor identities,
+suggestion IDs and review history remain private to the author and moderators.
+Venue languages describe staff and bar goers and do not change the app interface.
+
+### Private incidents and public summaries
+
+`safetyService(client)` exposes retry-safe incident submission, own history,
+moderation queues, review and published-summary reads. A report request contains
+`{ id, barId, input: { category, description, occurred_at } }`. Retain the ID and
+payload for retries; owner and timestamps come from the server.
+
+Approval requires a separately supplied public summary; rejection requires no
+public summary. Public projections omit reporter identity, private description
+and original report ID. Retrying an identical review creates no extra publication;
+conflicting decisions or summaries fail. Moderator own-history reads still filter
+by reporter, while the queue is separate. Reports and reviews affect no rankings.
+
+### Password changes and recovery
+
+`authService(client).resetPassword({ currentPassword, newPassword, confirmPassword })`
+verifies the current password before updating the signed-in user's password.
+The shared validator requires at least six characters, matching confirmation and
+a different password; Supabase enforces its configured policy.
+
+`requestPasswordRecovery(email, redirectTo)` sends an email without disclosing
+whether the account exists. `completePasswordRecovery({ newPassword, confirmPassword })`
+uses the account authenticated by the verified recovery link. It accepts no
+caller-supplied account identity. Configure redirects as described in the
+[frontend guide](../mobile/README.md#authentication-and-password-recovery).
+Neither flow needs a new SQL migration.
+
+## Moderator setup
+
+After an account has signed up and been confirmed, a project administrator can
+add its Auth user UUID in SQL Editor:
 
 ```sql
 insert into private.moderators(user_id)
@@ -200,101 +280,27 @@ values ('YOUR_CONFIRMED_MODERATOR_AUTH_USER_UUID')
 on conflict do nothing;
 ```
 
-Clients cannot edit the allowlist, suggestion status, timestamps or approved
-languages directly. Moderator own-history queries explicitly filter `user_id`;
-the separate queue reads pending rows across contributors. Approval inserts the
-language with community evidence without overwriting existing venue/demo evidence.
-Rejection changes private review history and removes that suggestion from the
-shared pending codes. Identical review retries are idempotent; conflicting decisions
-fail. With migration 008, the catalog includes distinct pending language codes in
-`pending_languages`, separate from approved `languages`. Rejected codes are excluded
-unless another pending suggestion exists; approved associations suppress duplicate
-pending tags. Contributor identities, suggestion IDs and review metadata remain
-private. Interface preferences and rankings are unaffected. Ordinary accounts cannot
-review; guests keep their separate in-memory forms.
+This allowlist controls language and incident review. Users cannot edit it from
+the app. Moderators see separate queues in Settings; ordinary accounts retain
+only their own private histories. Write public incident summaries without private
+identifying details. The UI does not prefill a public summary from the report.
 
-## Account safety flow (migration 006)
+## Directory map and references
 
-The owner confirmed migration 006 was deployed and verified on 2026-11-23. Do not
-rerun migrations 001–006. The whole
-[`supabase/tests/account-safety.sql`](supabase/tests/account-safety.sql) may be rerun
-in SQL Editor as postgres; it rolls back fixtures on success and failure.
-Migration 006, the original access check and a deliberately broken incident
-privacy policy have been exercised locally. Detailed hosted API/device scenarios
-were not enumerated in the owner's verification. No agent-side hosted safety writes
-were performed during implementation.
+| Path | Purpose |
+| --- | --- |
+| `supabase/migrations/` | Ordered schema changes |
+| `supabase/seed.sql` | Optional fictional catalog |
+| `supabase/tests/` | Hosted SQL checks with fixture rollback |
+| `src/services/` | Supabase service wrappers |
+| `src/logic/` | Ranking and validation helpers |
+| `src/lib/supabase.ts` | Client factory with explicit configuration |
+| `tests/` | Local logic, mocked services and PostgreSQL tests |
+| `connect.ts` | Hosted read-only application-data check |
+| `check-impressions.ts` | Hosted sample-impression write check |
+| [docs/architecture.md](docs/architecture.md) | Architecture and design details |
+| [docs/database-checks.md](docs/database-checks.md) | Detailed integration scenarios |
 
-Existing incident/publication tables, ownership policies, moderator allowlist and
-the atomic legacy `moderate_incident` RPC are retained. New functions:
-
-- `submit_incident_report(requestId, barId, category, description, occurredAt)` derives
-  the reporter and timestamp, requires one of the four form categories, validates
-  description/date and returns the private report. Identical request retries return
-  the same row, including after review. Conflicting owner/payload reuse fails.
-- `can_moderate_incidents()` checks the existing private allowlist. No client can
-  grant itself moderator access.
-- `review_incident_report(reportId, decision, publicSummary)` locks the report and
-  uses existing atomic moderation. Approval requires a separately supplied summary;
-  rejection requires null. Retrying the same decision/summary returns the reviewed
-  row without another publication. Conflicting decisions/summaries fail. The legacy
-  RPC retains its original one-decision behavior for existing clients.
-
-`safetyService(client).submitIncident(request)` now takes
-`{ id, barId, input: { category, description, occurred_at } }`. Retain its UUID for
-retries. `getMyIncidentReports()` explicitly filters the authenticated reporter and
-paginates beyond 500, including for moderators. `getModerationQueue()` separately
-checks access and pages pending reports. `moderateIncident(id, decision, summary)`
-uses the new retry-safe endpoint. `getPublishedIncidents(barId)` selects only the
-public publication ID, venue ID, summary, review label and publication time; it
-never requests a reporter, private description or original report ID.
-
-Mobile drafts and pending submission/review payloads stay account-scoped in memory.
-Confirmed writes update private state; failed/uncertain saves keep their details.
-Public summaries have an independent store and error states. Approval invalidates
-viewed venue summaries and queues a follow-up if an older read is pending. Guest
-activity is never uploaded, and reports/reviews do not affect rankings or counts.
-Moderators must write public text without identifying details; a private description
-is never prefilled or copied into the public field automatically.
-
-Nearby and distance display now run locally in the mobile app using foreground
-device location and these existing venue coordinates. No location migration or
-user-coordinate storage/API upload is required. Only real, non-demo catalog rows
-participate; seed venue coordinates stay fictional. Backend proximity queries and
-geographic indexes remain future work for a larger catalog.
-
-## Profile password reset
-
-`authService(client).resetPassword({ currentPassword, newPassword, confirmPassword })`
-resets the signed-in account's password. The shared contract in
-`shared/password-reset.ts` validates a six-character minimum, requires matching
-confirmation and a different password, reads the authenticated user from Supabase,
-then verifies their current password with a fresh sign-in before calling
-`auth.updateUser`. Supabase enforces its configured password policy and stores the
-password; no profile columns, SQL migration or service-role key are needed.
-Pass a client scoped to the current user, as with the other auth methods.
-
-This is an authenticated password change from Profile. It requires the current
-password. Email-based forgotten-password recovery uses
-`authService(client).requestPasswordRecovery(email, redirectTo)`, followed by
-`completePasswordRecovery({ newPassword, confirmPassword })` on the client
-authenticated by the verified email link. Supabase verifies ownership of that
-session; the completion method never accepts an email or account ID as authority.
-Email requests validate/trim the address, propagate delivery/rate-limit errors,
-and do not return account-existence information.
-
-Allow `mobile://recover-password` in Supabase Authentication URL Configuration
-for installed app builds. Web/Expo Go callback URLs must also be allowlisted for
-their environments; see `mobile/README.md`. The default recovery email template
-works without changes. No SQL migration is needed. The mobile auth store handles
-implicit token callbacks and PKCE code exchange and requires verified recovery
-state before exposing password completion.
-Local tests cover validation, incorrect credentials, account/session checks,
-provider failures and SDK request wiring. Hosted password writes were not run.
-
-## References
-
-This structure follows the supplied BarHop plan and Supabase documentation:
-
-- https://supabase.com/docs/reference/javascript/initializing
-- https://supabase.com/docs/guides/database/postgres/row-level-security
-- https://supabase.com/docs/guides/database/functions
+Supabase references: [client initialization](https://supabase.com/docs/reference/javascript/initializing),
+[row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)
+and [database functions](https://supabase.com/docs/guides/database/functions).
