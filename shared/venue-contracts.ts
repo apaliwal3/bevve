@@ -17,6 +17,8 @@ export type CatalogVenueRow = {
   bathrooms: { review_count: number; cleanliness: number | null; accessibility: number | null; wait_time: number | null; accessibility_count: number; wait_time_count: number };
   opinions: { available: boolean; liked_count: number; fine_count: number; disliked_count: number; total_opinions: number; liked_percentage: number | null };
   languages: { code: string }[];
+  // Absent on deployments before migration 008; these are shared unreviewed codes.
+  pending_languages?: { code: string }[];
   drinks: (CatalogDrinkRow & { price_cents: number; currency: 'EUR'; observed_at: string })[];
 };
 
@@ -64,7 +66,10 @@ export function decodeCatalogVenue(value: unknown): CatalogVenueRow {
     o.liked_count + o.fine_count + o.disliked_count !== o.total_opinions ||
     !(o.liked_percentage === null || (finite(o.liked_percentage) && o.liked_percentage >= 0 && o.liked_percentage <= 100)) ||
     (value.is_demo && o.available) || !Array.isArray(value.languages) ||
-    !value.languages.every(item => record(item) && typeof item.code === 'string') || !Array.isArray(value.drinks)) throw new Error('Invalid venue summary response');
+    !value.languages.every(item => record(item) && typeof item.code === 'string') ||
+    (value.pending_languages !== undefined && (!Array.isArray(value.pending_languages) ||
+      !value.pending_languages.every(item => record(item) && typeof item.code === 'string'))) ||
+    !Array.isArray(value.drinks)) throw new Error('Invalid venue summary response');
   value.drinks.forEach(item => {
     decodeDrink(item);
     if (!record(item) || !count(item.price_cents) || item.currency !== 'EUR' || !time(item.observed_at)) throw new Error('Invalid venue price response');

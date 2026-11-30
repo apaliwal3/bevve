@@ -11,6 +11,7 @@ A backend foundation for the bevve plan: database schema, access rules, database
 - `supabase/migrations/005_language_suggestions.sql`: private language suggestions, retry receipts and moderator approval/rejection. Owner confirmed deployment and passing hosted SQL checks on 2026-11-23.
 - `supabase/migrations/006_account_safety.sql`: retry-safe private incident submission and review, plus moderator-access RPC. Owner confirmed deployment and verification on 2026-11-23.
 - `supabase/migrations/007_saved_bars.sql`: private per-account Want to visit bookmarks, with owner-only reads/inserts/deletes and unique user/venue pairs. Apply after 006; local checks are in `supabase/tests/saved-bars.sql`.
+- `supabase/migrations/008_shared_pending_languages.sql`: shares distinct pending language codes through the venue catalog for display as Not verified across accounts. Apply after 007; not deployed from this workspace.
 - `supabase/seed.sql`: three fictional venues and two standardized drinks.
 - `src/services/`: functions the future mobile app can call.
 - `src/logic/eloRanking.ts`: personal rankings from pairwise comparisons.
@@ -202,9 +203,13 @@ Clients cannot edit the allowlist, suggestion status, timestamps or approved
 languages directly. Moderator own-history queries explicitly filter `user_id`;
 the separate queue reads pending rows across contributors. Approval inserts the
 language with community evidence without overwriting existing venue/demo evidence.
-Rejection changes only private review history. Identical review retries are
-idempotent; conflicting decisions fail. Pending/rejected rows never enter public
-catalog languages, interface preferences or rankings. Ordinary accounts cannot
+Rejection changes private review history and removes that suggestion from the
+shared pending codes. Identical review retries are idempotent; conflicting decisions
+fail. With migration 008, the catalog includes distinct pending language codes in
+`pending_languages`, separate from approved `languages`. Rejected codes are excluded
+unless another pending suggestion exists; approved associations suppress duplicate
+pending tags. Contributor identities, suggestion IDs and review metadata remain
+private. Interface preferences and rankings are unaffected. Ordinary accounts cannot
 review; guests keep their separate in-memory forms.
 
 ## Account safety flow (migration 006)

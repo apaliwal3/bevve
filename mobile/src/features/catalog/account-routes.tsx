@@ -87,7 +87,8 @@ export function AccountPricesRoute({ catalog, isTab = false }: { catalog: Accoun
   const params = useLocalSearchParams<PriceRouteParams>();
   const venues = catalog.venues.map(catalogVenue);
   const { drink, sourceVenue } = resolvePriceNavigation(params, catalog.drinks, venues, catalog.drinks[0]?.id);
-  if (catalog.status !== 'ready') return <ScreenContainer edges={isTab ? ['top', 'left', 'right'] : undefined} contentContainerStyle={styles.content}>
+  if (catalog.status !== 'ready') return <ScreenContainer edges={isTab ? ['top', 'left', 'right'] : undefined} contentContainerStyle={styles.content}
+    refreshing={catalog.refreshing} onRefresh={() => { void catalog.refresh(); }}>
     {isTab && <Text accessibilityRole="header" style={styles.title}>{t('Drink prices')}</Text>}
     <CatalogFeedback catalog={catalog} />
     {!isTab && <PrimaryButton label={t('Back to Explore')} onPress={() => router.dismissTo('/explore')} />}
@@ -96,6 +97,7 @@ export function AccountPricesRoute({ catalog, isTab = false }: { catalog: Accoun
   const rows = catalog.venues.flatMap(venue => venue.drinks.filter(price => price.id === drink?.id).map(price => ({ bar_id: venue.id, ...price })));
   const comparison = adaptRpcPriceComparison(request, rows, catalog.drinks, venues);
   return <PriceComparisonScreen {...comparison} account isTab={isTab} catalog={catalog.drinks} drink={drink}
+    refreshing={catalog.refreshing} onRefresh={() => { void catalog.refresh(); }}
     backLabel={sourceVenue ? t('Back to {name}', { name: sourceVenue.name }) : t('Back to Explore')}
     onBack={() => { if (router.canGoBack()) router.back(); else router.replace(priceOriginHref(sourceVenue)); }}
     onSelectDrink={drink => router.setParams({ drinkId: drink.id })}

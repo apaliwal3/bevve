@@ -22,15 +22,17 @@ type PriceComparisonScreenProps = PriceComparison & {
   onOpenVenue: (venue: Venue) => void;
   account?: boolean;
   isTab?: boolean;
+  refreshing?: boolean;
+  onRefresh?: () => void;
 };
 
-export function PriceComparisonScreen({ catalog, drink, rows, missingVenues, backLabel, onBack, onSelectDrink, onOpenVenue, account = false, isTab = false }: PriceComparisonScreenProps) {
+export function PriceComparisonScreen({ catalog, drink, rows, missingVenues, backLabel, onBack, onSelectDrink, onOpenVenue, account = false, isTab = false, refreshing, onRefresh }: PriceComparisonScreenProps) {
   const { t, format } = useTranslation();
   const lowest = rows[0];
   const highest = rows[rows.length - 1];
 
   return (
-    <ScreenContainer edges={isTab ? ['top', 'left', 'right'] : undefined} contentContainerStyle={styles.content}>
+    <ScreenContainer edges={isTab ? ['top', 'left', 'right'] : undefined} contentContainerStyle={styles.content} refreshing={refreshing} onRefresh={onRefresh}>
       <FlowHeader eyebrow={t('SMARTER NIGHTS')} title={t('Drink prices')} backLabel={backLabel} onBack={isTab ? undefined : onBack} />
       <View style={styles.intro}>
         <Text accessibilityRole="header" style={styles.title}>{t("What are you drinking?")}</Text>
@@ -44,7 +46,6 @@ export function PriceComparisonScreen({ catalog, drink, rows, missingVenues, bac
           <Text style={styles.meta}>{drinkCategoryLabel(drink.category, t)} · {t('Same catalog drink and serving at every venue')}</Text>
         </View>
       ) : <Text style={[styles.description, styles.selection]}>{t("Choose an available drink above to see matching prices.")}</Text>}
-      <Text style={styles.demoLabel}>{account ? t('Read-only · Community-reported') : t("READ-ONLY · DEMO DATA · COMMUNITY-REPORTED")}</Text>
 
       {lowest && highest && (
         <View style={styles.summary}>
@@ -141,13 +142,6 @@ const styles = StyleSheet.create({
     color: theme.colors.purpleLight,
     fontFamily: theme.fonts.bodyBold,
     fontSize: 13
-  },
-  demoLabel: {
-    color: theme.colors.textMuted,
-    fontFamily: theme.fonts.bodyBold,
-    fontSize: 9,
-    lineHeight: 16,
-    marginTop: theme.spacing.md
   },
   summary: {
     flexDirection: 'row',

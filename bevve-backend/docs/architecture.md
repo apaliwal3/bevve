@@ -95,6 +95,16 @@ are idempotent; opposite decisions cannot replace an earlier review. Published
 venue languages contain no suggestion IDs or authors. Interface preferences and
 comparison votes are independent.
 
+Migration 008 extends the authenticated venue catalog with `pending_languages`:
+distinct pending codes across contributors, excluding codes already associated
+with the venue. These appear as Not verified on every account's bar page. The
+projection contains only codes; raw history, contributor identities and review
+metadata retain their existing owner/moderator policies. Rejection removes a code
+when no other pending suggestion supports it; approval replaces the unverified
+tag with the approved association. Catalog refresh on foreground, the one-minute
+poll or a pull on bar details loads changes made from another account. Migration
+008 has not been deployed from this workspace.
+
 The separate mobile language store preserves uncertain submission/review payloads,
 ignores late account results, protects writes from older reads and refreshes on
 foreground/periodic/manual reads. Own history and the moderator queue have separate
