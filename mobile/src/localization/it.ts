@@ -392,7 +392,7 @@ export const it: Record<keyof typeof en, Message> = {
   "Update drink prices": "Aggiorna i prezzi dei drink",
   "Suggest menu prices": "Segnala i prezzi del menu",
   "Spoken languages": "Lingue parlate",
-  "Languages spoken by staff": "Lingue parlate dal personale",
+  "Languages spoken by staff and bar goers": "Lingue parlate dal personale e dai clienti del bar",
   "Public information and private reports": "Informazioni pubbliche e segnalazioni private",
   "Close bar actions": "Chiudi le azioni del locale",
   "All five contributions are optional. Choose any card, or close when you are done.": "Tutti e cinque i contributi sono facoltativi. Scegli una scheda o chiudi quando hai finito.",

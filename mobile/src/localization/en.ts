@@ -584,7 +584,7 @@ export const en = {
   "Update drink prices": "Update drink prices",
   "Suggest menu prices": "Suggest menu prices",
   "Spoken languages": "Spoken languages",
-  "Languages spoken by staff": "Languages spoken by staff",
+  "Languages spoken by staff and bar goers": "Languages spoken by staff and bar goers",
   "Public information and private reports": "Public information and private reports",
   "Close bar actions": "Close bar actions",
   "All five contributions are optional. Choose any card, or close when you are done.": "All five contributions are optional. Choose any card, or close when you are done.",

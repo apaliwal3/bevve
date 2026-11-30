@@ -27,7 +27,7 @@ export function AccountLanguagePanel({ catalog, barId }: { catalog: AccountCatal
   const op = state.operations[barId] ?? emptyLanguageOperation;
   if (!venue || !catalog.impressions[barId]) return null;
   return <View style={styles.section}>
-    <OptionalContributionCard titleKey="Spoken languages" hintKey="Languages spoken by staff" icon="languages" disabled={op.saving}>
+    <OptionalContributionCard titleKey="Spoken languages" hintKey="Languages spoken by staff and bar goers" icon="languages" disabled={op.saving}>
       <AccountLanguageFeedback />
       {state.status === 'ready' && <SpokenLanguagesForm languages={venue.languages.map(row => ({ ...row, name: venueLanguageLabel(row.code, t) }))}
         pending={state.history.filter(row => row.bar_id === barId && row.status === 'pending')}

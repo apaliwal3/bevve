@@ -47,7 +47,7 @@ const optionalActions: {
   { id: 'crowd', title: 'Report crowd', hint: 'Share the live vibe', icon: 'crowd' },
   { id: 'bathrooms', title: 'Rate bathrooms', hint: 'Cleanliness, accessibility and waiting time', icon: 'bathroom' },
   { id: 'prices', title: 'Update drink prices', hint: 'Suggest menu prices', icon: 'euro' },
-  { id: 'languages', title: 'Spoken languages', hint: 'Languages spoken by staff', icon: 'languages' },
+  { id: 'languages', title: 'Spoken languages', hint: 'Languages spoken by staff and bar goers', icon: 'languages' },
   { id: 'safety', title: 'Safety information', hint: 'Public information and private reports', icon: 'safety' },
 ];
 
