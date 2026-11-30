@@ -577,6 +577,7 @@ export const en = {
   "Portuguese": "Portuguese",
   "Arabic": "Arabic",
   "Japanese": "Japanese",
+  "Turkish": "Turkish",
   "Report crowd": "Report crowd",
   "Share the live vibe": "Share the live vibe",
   "Rate bathrooms": "Rate bathrooms",

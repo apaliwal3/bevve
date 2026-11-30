@@ -6,6 +6,7 @@ export const languageCatalog = [
   { code: 'es', name: 'Spanish' }, { code: 'fr', name: 'French' },
   { code: 'de', name: 'German' }, { code: 'pt', name: 'Portuguese' },
   { code: 'ar', name: 'Arabic' }, { code: 'ja', name: 'Japanese' },
+  { code: 'tr', name: 'Turkish' },
 ] as const;
 export type VenueLanguageCode = typeof languageCatalog[number]['code'];
 export type LanguageSuggestion = {

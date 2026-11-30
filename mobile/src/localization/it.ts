@@ -385,6 +385,7 @@ export const it: Record<keyof typeof en, Message> = {
   "Portuguese": "Portoghese",
   "Arabic": "Arabo",
   "Japanese": "Giapponese",
+  "Turkish": "Turco",
   "Report crowd": "Segnala l’affluenza",
   "Share the live vibe": "Com’è l’atmosfera adesso?",
   "Rate bathrooms": "Valuta i bagni",

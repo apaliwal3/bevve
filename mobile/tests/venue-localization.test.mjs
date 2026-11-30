@@ -24,7 +24,7 @@ test('crowd levels, bathroom labels, actions and incident categories have natura
 
 test('spoken-language labels use stable venue codes without depending on Intl.DisplayNames', () => {
   const t = createTranslator('it');
-  assert.deepEqual(languageCatalog.map((entry) => venueLanguageLabel(entry.code, t)), ['Inglese', 'Italiano', 'Spagnolo', 'Francese', 'Tedesco', 'Portoghese', 'Arabo', 'Giapponese']);
+  assert.deepEqual(languageCatalog.map((entry) => venueLanguageLabel(entry.code, t)), ['Inglese', 'Italiano', 'Spagnolo', 'Francese', 'Tedesco', 'Portoghese', 'Arabo', 'Giapponese', 'Turco']);
   assert.equal(venueLanguageLabel('unknown', t, 'Original supplied name'), 'Original supplied name');
   assert.equal(venueLanguageLabel('toString', t), 'toString');
   assert.equal(drinkCategoryLabel('Beer', t), 'Birra');

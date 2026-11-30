@@ -84,7 +84,7 @@ test('account language drafts retain their selection until confirmation and offe
 
 test('reopened uncertain language forms restore the request and show approved and pending languages separately',()=>{
   const ui=setup('language',{languages:[{code:'en',name:'English'}],pending:[{id:'pending',language_code:'fr'}],initialCodes:['it','de'],feedback:{...feedback(),pending:true,error:true}});
-  const checkboxes=ui.render().filter(node=>node.props.accessibilityRole==='checkbox');assert.equal(checkboxes.length,6);
+  const checkboxes=ui.render().filter(node=>node.props.accessibilityRole==='checkbox');assert.equal(checkboxes.length,7);
   assert.equal(checkboxes.filter(node=>node.props.accessibilityState.checked).length,2);
   assert.equal(ui.button('Retry save').props.disabled,false);assert.equal(ui.button('Cancel').props.disabled,true);ui.harness.unmount();
 });
@@ -93,9 +93,9 @@ test('spoken languages allow multiple selections and toggling a choice off befor
   let submitted;
   const ui=setup('language',{onSubmit:codes=>{submitted=Array.from(codes);}});
   const choose=label=>ui.render().find(node=>node.props.accessibilityRole==='checkbox'&&node.props.accessibilityLabel===label).props.onPress();
-  choose('English');choose('Italian');choose('French');choose('Italian');
+  choose('English');choose('Italian');choose('Turkish');choose('Italian');
   assert.equal(ui.render().filter(node=>node.props.accessibilityRole==='checkbox'&&node.props.accessibilityState.checked).length,2);
-  ui.button('Suggest languages').props.onPress();assert.deepEqual(submitted,['en','fr']);
+  ui.button('Suggest languages').props.onPress();assert.deepEqual(submitted,['en','tr']);
   assert.ok(ui.render().filter(node=>node.props.accessibilityRole==='checkbox').every(node=>!node.props.accessibilityState.checked));
   ui.harness.unmount();
 });

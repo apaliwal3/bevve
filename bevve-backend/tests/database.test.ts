@@ -20,6 +20,7 @@ const safetyChecks = readFileSync(new URL('../supabase/tests/account-safety.sql'
 const savedBarsMigration = readFileSync(new URL('../supabase/migrations/007_saved_bars.sql', import.meta.url), 'utf8');
 const savedBarsChecks = readFileSync(new URL('../supabase/tests/saved-bars.sql', import.meta.url), 'utf8');
 const sharedLanguagesMigration = readFileSync(new URL('../supabase/migrations/008_shared_pending_languages.sql', import.meta.url), 'utf8');
+const turkishLanguageMigration = readFileSync(new URL('../supabase/migrations/009_turkish_language.sql', import.meta.url), 'utf8');
 
 async function database() {
   const db = new PGlite();
@@ -43,6 +44,7 @@ async function database() {
   await db.exec(safetyMigration);
   await db.exec(savedBarsMigration);
   await db.exec(sharedLanguagesMigration);
+  await db.exec(turkishLanguageMigration);
   await db.exec(seed);
   return db;
 }
@@ -93,13 +95,13 @@ test('language checks detect a broken privacy policy and roll back failed fixtur
   } finally { await db.close(); }
 });
 
-test('shared pending language codes cross accounts without exposing history and follow approval and rejection', async () => {
+test('Turkish suggestions cross accounts without exposing history and follow approval and rejection', async () => {
   const db = await database();
   const a = '10000000-0000-4000-8000-000000000001';
   const b = '10000000-0000-4000-8000-000000000002';
   const moderator = '10000000-0000-4000-8000-000000000003';
   const bar = '10000000-0000-4000-8000-000000000004';
-  const italian = '10000000-0000-4000-8000-000000000005';
+  const turkish = '10000000-0000-4000-8000-000000000005';
   const french = '10000000-0000-4000-8000-000000000006';
   const signIn = (owner: string) => db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ sub: owner })]);
   const catalog = async () => (await db.query<{ venue: { languages: { code: string }[]; pending_languages: { code: string }[] } }>(
@@ -115,27 +117,28 @@ test('shared pending language codes cross accounts without exposing history and 
       set role authenticated;
     `);
     await signIn(a);
-    await db.query('select public.submit_language_suggestion($1,$2,$3)', [italian, bar, 'it']);
+    await db.query('select public.submit_language_suggestion($1,$2,$3)', [turkish, bar, 'tr']);
+    await db.query('select public.submit_language_suggestion($1,$2,$3)', [turkish, bar, 'tr']);
     await db.query('select public.submit_language_suggestion($1,$2,$3)', [french, bar, 'fr']);
     await signIn(b);
     assert.deepEqual((await db.query('select id from public.language_suggestions')).rows, []);
     let shared = await catalog();
     assert.deepEqual(shared.languages, []);
-    assert.deepEqual(shared.pending_languages, [{ code: 'fr' }, { code: 'it' }]);
+    assert.deepEqual(shared.pending_languages, [{ code: 'fr' }, { code: 'tr' }]);
     // A second contributor's matching suggestion must not create another tag.
-    await db.query('select public.submit_language_suggestion(gen_random_uuid(),$1,$2)', [bar, 'it']);
+    await db.query('select public.submit_language_suggestion(gen_random_uuid(),$1,$2)', [bar, 'tr']);
     assert.deepEqual((await catalog()).pending_languages, shared.pending_languages);
     await signIn(moderator);
-    await db.query('select public.moderate_language_suggestion($1,$2)', [italian, 'approved']);
+    await db.query('select public.moderate_language_suggestion($1,$2)', [turkish, 'approved']);
     await db.query('select public.moderate_language_suggestion($1,$2)', [french, 'rejected']);
     await signIn(b);
     shared = await catalog();
-    assert.deepEqual(shared.languages, [{ code: 'it' }]);
+    assert.deepEqual(shared.languages, [{ code: 'tr' }]);
     assert.deepEqual(shared.pending_languages, []);
-    // Another account's still-pending Italian history stays private and cannot
+    // Another account's still-pending Turkish history stays private and cannot
     // make the approved language appear twice or remain marked unverified.
     assert.deepEqual((await db.query('select language_code,status from public.language_suggestions')).rows,
-      [{ language_code: 'it', status: 'pending' }]);
+      [{ language_code: 'tr', status: 'pending' }]);
     await db.exec('set role anon');
     await assert.rejects(db.query('select * from public.get_venue_catalog()'), /permission denied/);
   } finally { await db.close(); }

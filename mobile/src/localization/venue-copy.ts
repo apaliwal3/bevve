@@ -10,6 +10,7 @@ export const crowdLevelKeys: Record<CrowdLevel, PlainTranslationKey> = {
 const venueLanguageKeys: Record<string, PlainTranslationKey> = {
   en: 'English', it: 'Italian', es: 'Spanish', fr: 'French',
   de: 'German', pt: 'Portuguese', ar: 'Arabic', ja: 'Japanese',
+  tr: 'Turkish',
 };
 const categoryKeys: Record<string, PlainTranslationKey> = {
   Beer: 'Beer', Cocktail: 'Cocktail', 'Long drink': 'Long drink',
